@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Murmur Keyboard</string>
+    <string name="ime_label">Murmur Keyboard</string>
+    <string name="tagline">Private speech, every language.</string>
+</resources>

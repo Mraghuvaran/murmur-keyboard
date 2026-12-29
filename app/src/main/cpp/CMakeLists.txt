@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(murmur_jni LANGUAGES C)
+
+set(TINYASR_DIR "${CMAKE_CURRENT_LIST_DIR}/tinyasr")
+add_library(tinyasr STATIC IMPORTED)
+set_target_properties(tinyasr PROPERTIES IMPORTED_LOCATION
+    "${TINYASR_DIR}/${ANDROID_ABI}/libtinyasr.a")
+
+add_library(murmur SHARED murmur_jni.c)
+target_include_directories(murmur PRIVATE "${TINYASR_DIR}/include")
+target_link_libraries(murmur tinyasr log android)

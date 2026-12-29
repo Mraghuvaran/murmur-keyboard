@@ -1,0 +1,29 @@
+package app.murmur.voice.data
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+class KeyboardSettings(context: Context) {
+    private val prefs = context.getSharedPreferences("keyboard_settings", Context.MODE_PRIVATE)
+    var haptics by mutableStateOf(prefs.getBoolean("haptics", true)); private set
+    var numberRow by mutableStateOf(prefs.getBoolean("number_row", true)); private set
+    var largeText by mutableStateOf(prefs.getBoolean("large_text", false)); private set
+    var autoCapitalize by mutableStateOf(prefs.getBoolean("auto_capitalize", true)); private set
+    var languageCode by mutableStateOf(prefs.getString("language", "en") ?: "en"); private set
+
+    fun updateHaptics(value: Boolean) { prefs.edit().putBoolean("haptics", value).apply(); haptics = value }
+    fun updateNumberRow(value: Boolean) { prefs.edit().putBoolean("number_row", value).apply(); numberRow = value }
+    fun updateLargeText(value: Boolean) { prefs.edit().putBoolean("large_text", value).apply(); largeText = value }
+    fun updateAutoCapitalize(value: Boolean) { prefs.edit().putBoolean("auto_capitalize", value).apply(); autoCapitalize = value }
+    fun updateLanguage(value: String) { prefs.edit().putString("language", value).apply(); languageCode = value }
+
+    fun reload() {
+        haptics = prefs.getBoolean("haptics", true)
+        numberRow = prefs.getBoolean("number_row", true)
+        largeText = prefs.getBoolean("large_text", false)
+        autoCapitalize = prefs.getBoolean("auto_capitalize", true)
+        languageCode = prefs.getString("language", "en") ?: "en"
+    }
+}
