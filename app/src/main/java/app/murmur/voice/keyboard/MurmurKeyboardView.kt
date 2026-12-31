@@ -245,37 +245,34 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         toolbarMicRect.set(sidePadding, top, (pasteLeft - btnGap).coerceAtLeast(sidePadding + 1f), bottom)
     }
 
+    private fun isNumberRowIndex(rowIndex: Int): Boolean =
+        rowIndex == 0 && settings.numberRow &&
+            (mode == KeyboardMode.LETTERS || mode == KeyboardMode.SHIFT)
+
+    // Standard phone-keyboard proportions: the number row is shorter than letter rows
+    // (0.82x), home-row keys fill the width so they sit wider than the top row, and
+    // special keys (shift / backspace / enter) get ~1.5–1.7x weight.
+    private fun rowHeightAt(rowIndex: Int): Float =
+        if (isNumberRowIndex(rowIndex)) rowHeight * 0.82f else rowHeight
+
     private fun rebuildHits() {
         val rows = KeyboardLayouts.rows(mode, language, settings.numberRow)
-        val maxCols = rows.maxOf { it.size }
         val innerWidth = (width - sidePadding * 2).coerceAtLeast(1f)
-        val letterUnitWidth = (innerWidth - gap * (maxCols - 1)) / maxCols
         updateToolbarBounds()
         cancelAlternates()
 
         var y = toolbarHeight + 2 * density
-        val isLetterMode = mode == KeyboardMode.LETTERS || mode == KeyboardMode.SHIFT
-        val topAlphaCount = if (settings.numberRow && rows.size > 1) rows[1].size else rows[0].size
 
         hits = rows.flatMapIndexed { rowIndex, row ->
-            val isHomeRow = isLetterMode &&
-                ((settings.numberRow && rowIndex == 2) || (!settings.numberRow && rowIndex == 1)) &&
-                row.size == topAlphaCount - 1 &&
-                row.all { it.action == Key.Action.TEXT }
-
             val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat()
-            val rowAvailable = if (isHomeRow) {
-                (row.size * letterUnitWidth + (row.size - 1) * gap).coerceAtMost(innerWidth)
-            } else {
-                innerWidth
-            }
-            var x = sidePadding + (innerWidth - rowAvailable) / 2f
-            val keyAvailable = (rowAvailable - gap * (row.size - 1)).coerceAtLeast(1f)
+            val height = rowHeightAt(rowIndex)
+            var x = sidePadding
+            val keyAvailable = (innerWidth - gap * (row.size - 1)).coerceAtLeast(1f)
 
             row.map { key ->
                 val keyWidth = keyAvailable * key.weight / totalWeight
-                Hit(key, RectF(x, y, x + keyWidth, y + rowHeight)).also { x += keyWidth + gap }
-            }.also { y += rowHeight + gap }
+                Hit(key, RectF(x, y, x + keyWidth, y + height)).also { x += keyWidth + gap }
+            }.also { y += height + gap }
         }
     }
 
@@ -285,8 +282,10 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
             setMeasuredDimension(width, (188 * density + bottomPadding).roundToInt())
             return
         }
-        val rows = KeyboardLayouts.rows(mode, language, settings.numberRow).size
-        val height = (toolbarHeight + 2 * density + rows * rowHeight + (rows - 1) * gap + 6 * density + bottomPadding).roundToInt()
+        val rows = KeyboardLayouts.rows(mode, language, settings.numberRow)
+        var rowsHeight = 0f
+        rows.forEachIndexed { index, _ -> rowsHeight += rowHeightAt(index) }
+        val height = (toolbarHeight + 2 * density + rowsHeight + (rows.size - 1) * gap + 6 * density + bottomPadding).roundToInt()
         setMeasuredDimension(width, height)
     }
 

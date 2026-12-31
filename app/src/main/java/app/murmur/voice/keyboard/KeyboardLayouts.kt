@@ -25,12 +25,12 @@ object KeyboardLayouts {
             listOf(Key("⇧", action = Key.Action.SHIFT, weight = 1.5f)) +
                 letters[2].map { Key(it.toString()) } +
                 listOf(Key("⌫", action = Key.Action.BACKSPACE, weight = 1.5f, repeatable = true)),
-            listOf(Key("123", action = Key.Action.SYMBOLS, weight = 1.4f)) +
-                listOf(Key("☺", action = Key.Action.EMOJI, weight = 1.05f)) +
-                listOf(Key("space", output = " ", action = Key.Action.SPACE, weight = 4.6f)) +
-                listOf(Key("◉", action = Key.Action.VOICE, weight = 1.05f)) +
-                listOf(Key("en", action = Key.Action.LANGUAGE, weight = 1.05f)) +
-                listOf(Key("↵", action = Key.Action.ENTER, weight = 1.45f)),
+            listOf(Key("123", action = Key.Action.SYMBOLS, weight = 1.3f)) +
+                listOf(Key("☺", action = Key.Action.EMOJI, weight = 1.0f)) +
+                listOf(Key("space", output = " ", action = Key.Action.SPACE, weight = 4.0f)) +
+                listOf(Key("◉", action = Key.Action.VOICE, weight = 1.0f)) +
+                listOf(Key("en", action = Key.Action.LANGUAGE, weight = 1.0f)) +
+                listOf(Key("↵", action = Key.Action.ENTER, weight = 1.7f)),
         )
         return rows
     }
@@ -87,10 +87,10 @@ object KeyboardLayouts {
             } else keys
         } + listOf(
             listOf(
-                Key("ABC", action = Key.Action.SYMBOLS, weight = 1.5f),
-                Key("space", output = " ", action = Key.Action.SPACE, weight = 5f),
+                Key("ABC", action = Key.Action.SYMBOLS, weight = 1.7f),
+                Key("space", output = " ", action = Key.Action.SPACE, weight = 4.2f),
                 Key("◉", action = Key.Action.VOICE, weight = 1.1f),
-                Key("↵", action = Key.Action.ENTER, weight = 1.5f),
+                Key("↵", action = Key.Action.ENTER, weight = 1.8f),
             ),
         )
     }
@@ -100,9 +100,9 @@ object KeyboardLayouts {
         listOf("❤️", "🔥", "✨", "🎉", "💡", "✅", "❌", "⭐", "💯", "🌿").map { Key(it) },
         listOf("☕", "🍕", "🚀", "📱", "💻", "📚", "🎵", "🌙", "☀️", "🌈").map { Key(it) },
         listOf(
-            Key("ABC", action = Key.Action.SYMBOLS, weight = 1.5f),
-            Key("space", output = " ", action = Key.Action.SPACE, weight = 5f),
-            Key("⌫", action = Key.Action.BACKSPACE, weight = 1.5f, repeatable = true),
+            Key("ABC", action = Key.Action.SYMBOLS, weight = 1.7f),
+            Key("space", output = " ", action = Key.Action.SPACE, weight = 4.2f),
+            Key("⌫", action = Key.Action.BACKSPACE, weight = 1.8f, repeatable = true),
         ),
     )
 }

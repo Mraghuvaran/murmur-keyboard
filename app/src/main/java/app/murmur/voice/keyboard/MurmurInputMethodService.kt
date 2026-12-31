@@ -22,6 +22,7 @@ import app.murmur.voice.asr.Recorder
 import app.murmur.voice.asr.TinyAsrBridge
 import app.murmur.voice.asr.TranscriptEvents
 import app.murmur.voice.asr.TranscriptState
+import app.murmur.voice.autocorrect.AutocorrectEngine
 import app.murmur.voice.data.KeyboardSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,15 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     private lateinit var keyboard: MurmurKeyboardView
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val recorder = Recorder()
+    private val autoCorrect: AutocorrectEngine? by lazy {
+        try {
+            val model = assets.open("autocorrect/student.bin").use { it.readBytes() }
+            val words = assets.open("autocorrect/words.txt").use { it.readBytes().decodeToString() }
+            AutocorrectEngine(model, words)
+        } catch (_: Exception) {
+            null
+        }
+    }
     private var session = 0L
     private var recording = false
     private var starting = false
@@ -79,9 +89,9 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         settings.reload()
-        keyboard.showVoice()
         ensureLanguage()
         refreshKeyboardLanguage()
+        if (settings.typedPreferred) keyboard.showKeyboard() else keyboard.showVoice()
     }
 
     override fun onFinishInput() {
@@ -97,6 +107,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
 
     override fun onText(text: String) {
         val connection = currentInputConnection ?: return
+        if (text.length == 1 && text[0] in ".!?,;:") applyAutocorrect()
         val before = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
         val capitalized = if (settings.autoCapitalize && (before.isEmpty() || before.last() in ".!?\n")) {
             text.uppercase()
@@ -112,6 +123,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onEnter() {
+        applyAutocorrect()
         val connection = currentInputConnection ?: return
         val action = currentInputEditorInfo.imeOptions and EditorInfo.IME_MASK_ACTION
         if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
@@ -120,7 +132,27 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onSpace() {
+        applyAutocorrect()
         currentInputConnection?.commitText(" ", 1)
+    }
+
+    private fun autocorrectEnabled(): Boolean =
+        settings.autocorrect && settings.languageCode.substringBefore("-") == "en"
+
+    /**
+     * Retype the word just typed if the 36 KB makes-sense model is confident it is a slip.
+     * Called just before a word boundary (space, punctuation, enter) is committed.
+     */
+    private fun applyAutocorrect() {
+        if (!autocorrectEnabled()) return
+        val connection = currentInputConnection ?: return
+        val before = connection.getTextBeforeCursor(160, 0)?.toString() ?: return
+        if (before.isEmpty() || before.last() == ' ') return
+        val corrected = autoCorrect?.fix(before) ?: return
+        val typed = before.substringAfterLast(' ')
+        if (corrected == typed) return
+        connection.deleteSurroundingText(typed.length, 0)
+        connection.commitText(corrected, 1)
     }
 
     override fun onShift() = Unit
@@ -148,7 +180,9 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onToggleKeyboard() {
-        if (keyboard.voiceFirst) keyboard.showKeyboard() else keyboard.showVoice()
+        val switchingToTyped = keyboard.voiceFirst
+        if (switchingToTyped) keyboard.showKeyboard() else keyboard.showVoice()
+        settings.updateTypedPreferred(switchingToTyped)
     }
 
     override fun onHideKeyboard() {

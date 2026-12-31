@@ -13,6 +13,8 @@ class KeyboardSettings(context: Context) {
     var largeText by mutableStateOf(prefs.getBoolean("large_text", false)); private set
     var autoCapitalize by mutableStateOf(prefs.getBoolean("auto_capitalize", true)); private set
     var keyboardHeight by mutableStateOf(prefs.getInt("keyboard_height", 1)); private set
+    var typedPreferred by mutableStateOf(prefs.getBoolean("typed_preferred", false)); private set
+    var autocorrect by mutableStateOf(prefs.getBoolean("autocorrect", true)); private set
     var languageCode by mutableStateOf(prefs.getString("language", "en") ?: "en"); private set
 
     fun updateHaptics(value: Boolean) { prefs.edit { putBoolean("haptics", value) }; haptics = value }
@@ -20,6 +22,8 @@ class KeyboardSettings(context: Context) {
     fun updateLargeText(value: Boolean) { prefs.edit { putBoolean("large_text", value) }; largeText = value }
     fun updateAutoCapitalize(value: Boolean) { prefs.edit { putBoolean("auto_capitalize", value) }; autoCapitalize = value }
     fun updateKeyboardHeight(value: Int) { prefs.edit { putInt("keyboard_height", value) }; keyboardHeight = value }
+    fun updateTypedPreferred(value: Boolean) { prefs.edit { putBoolean("typed_preferred", value) }; typedPreferred = value }
+    fun updateAutocorrect(value: Boolean) { prefs.edit { putBoolean("autocorrect", value) }; autocorrect = value }
     fun updateLanguage(value: String) { prefs.edit { putString("language", value) }; languageCode = value }
 
     fun reload() {
@@ -28,6 +32,8 @@ class KeyboardSettings(context: Context) {
         largeText = prefs.getBoolean("large_text", false)
         autoCapitalize = prefs.getBoolean("auto_capitalize", true)
         keyboardHeight = prefs.getInt("keyboard_height", 1)
+        typedPreferred = prefs.getBoolean("typed_preferred", false)
+        autocorrect = prefs.getBoolean("autocorrect", true)
         languageCode = prefs.getString("language", "en") ?: "en"
     }
 }

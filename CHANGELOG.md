@@ -2,6 +2,16 @@
 
 All notable changes to Murmur Keyboard are documented in this file.
 
+## [1.0.2] - 2026-12-31
+
+### Highlights
+- **On-device autocorrect (English):** ported the 36 KB `makes-sense/keyboard-36kb` character-level model (35,856-param Llama, 5 layers, 43-symbol vocab, Apache-2.0) and its `fix_lm` rules to Kotlin. When a word boundary is typed (space, `. , ! ? ; :`, or Enter), an unlisted word is weighed against every listed word one edit away and retyped only when the model is at least 90% sure (e.g. `i think teh ` → `i think the `, `wrok ` → `work `). Runs fully offline with the bundled 36 KB weights and 15,041-word list; toggle in Setup → *Autocorrect*.
+- **Keyboard proportions reworked for typing:** shorter 0.82× number row, full-width home row (wider `a`–`l` keys), 44 dp letter rows, 46 dp toolbar, balanced bottom-row weights (space ≈ 37%, wider Enter) and 5 dp gaps — the keyboard now takes ~35% of the screen instead of ~40%.
+- **Typed mode is remembered across input sessions:** switching to typing with the `Type` pill keeps the typed keyboard for the next field/message instead of dropping back to the voice canvas; switching back with the waveform key restores voice. Persisted in settings.
+
+### Fixes
+- Fixed the keyboard resetting to the voice canvas after sending or focusing another field.
+
 ## [1.0.1] - 2026-12-31
 
 ### Highlights

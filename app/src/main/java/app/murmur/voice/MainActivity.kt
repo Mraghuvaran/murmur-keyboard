@@ -366,6 +366,8 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
             Preference("Larger keys", "Improve visibility and touch targets", vm.settings.largeText) { vm.settings.updateLargeText(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference("Auto-capitalize", "Capitalize the start of sentences", vm.settings.autoCapitalize) { vm.settings.updateAutoCapitalize(it) }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
+            Preference("Autocorrect", "Fix likely typos when you press space (English)", vm.settings.autocorrect) { vm.settings.updateAutocorrect(it) }
         }
 
         Spacer(Modifier.height(16.dp))
