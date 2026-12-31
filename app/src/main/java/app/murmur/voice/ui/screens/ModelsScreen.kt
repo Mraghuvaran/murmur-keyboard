@@ -1,8 +1,8 @@
 package app.murmur.voice.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -23,12 +25,12 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -44,11 +46,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.murmur.voice.data.ModelPack
 import app.murmur.voice.ui.KeyboardViewModel
 import app.murmur.voice.ui.components.Dot
 import app.murmur.voice.ui.components.EmptyState
+import app.murmur.voice.ui.components.SectionLabel
 import app.murmur.voice.ui.theme.Coral
 import app.murmur.voice.ui.theme.Hairline
 import app.murmur.voice.ui.theme.Lime
@@ -65,9 +69,11 @@ fun ModelsScreen(vm: KeyboardViewModel) {
     val errors by vm.errors.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var deletePack by remember { mutableStateOf<ModelPack?>(null) }
-    val sorted = packs.filter {
+    val filtered = packs.filter {
         it.displayName.contains(query, true) || it.id.contains(query, true)
-    }.sortedWith(compareByDescending<ModelPack> { it.id in installed }.thenBy { it.displayName })
+    }
+    val installedPacks = filtered.filter { it.id in installed }.sortedBy { it.displayName }
+    val availablePacks = filtered.filter { it.id !in installed }.sortedBy { it.displayName }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Text("Languages", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
@@ -90,7 +96,7 @@ fun ModelsScreen(vm: KeyboardViewModel) {
                     }
                 }
             },
-            placeholder = { Text("Find a language", color = Mist) },
+            placeholder = { Text("Find a language", color = Mist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             shape = RoundedCornerShape(50),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Lime,
@@ -114,112 +120,66 @@ fun ModelsScreen(vm: KeyboardViewModel) {
             )
             if (query.isNotBlank()) {
                 Text(
-                    "${sorted.size} match${if (sorted.size == 1) "" else "es"}",
+                    "${filtered.size} match${if (filtered.size == 1) "" else "es"}",
                     style = MaterialTheme.typography.labelMedium,
                     color = Lime,
                 )
             }
         }
-        if (sorted.isEmpty()) {
+        if (filtered.isEmpty()) {
             Spacer(Modifier.height(16.dp))
             EmptyState(
                 title = "No matches",
                 body = "No offline language pack matches \"$query\". Try another name.",
             )
         } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
             ) {
-                items(sorted, key = { it.id }) { pack ->
-                    val progress = downloads[pack.id]
-                    val isInstalled = pack.id in installed
-                    val isBundled = pack.id == "en-ru-uk"
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Surface)
-                            .border(1.dp, if (isInstalled) Lime.copy(alpha = 0.25f) else Hairline, RoundedCornerShape(20.dp))
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (isInstalled) {
-                                        Dot(Lime)
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-                                    Text(
-                                        pack.displayName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                val subtitle = when {
-                                    progress != null -> "Downloading · ${(progress * 100).toInt()}%"
-                                    isInstalled && isBundled -> "Ready · bundled · ${pack.sizeLabel}"
-                                    isInstalled -> "Ready · ${pack.sizeLabel}"
-                                    else -> pack.sizeLabel
-                                }
-                                Text(
-                                    subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (isInstalled || progress != null) Lime else Mist,
-                                    modifier = Modifier.padding(top = 3.dp, start = if (isInstalled) 15.dp else 0.dp),
-                                )
-                            }
-                            if (progress == null) {
-                                if (isInstalled) {
-                                    TextButton(
-                                        onClick = { deletePack = pack },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                        colors = ButtonDefaults.textButtonColors(contentColor = Mist),
-                                    ) {
-                                        Icon(Icons.Outlined.DeleteOutline, null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Remove", style = MaterialTheme.typography.labelLarge)
-                                    }
-                                } else {
-                                    OutlinedButton(
-                                        onClick = { vm.download(pack) },
-                                        shape = RoundedCornerShape(50),
-                                        border = BorderStroke(1.dp, Hairline),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = SurfaceHigh,
-                                            contentColor = Paper,
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                    ) {
-                                        Icon(Icons.Outlined.Download, null, tint = Lime, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Get", style = MaterialTheme.typography.labelLarge)
-                                    }
-                                }
-                            }
-                        }
-                        if (progress != null) {
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(4.dp),
-                                color = Lime,
-                                trackColor = SurfaceHigh,
-                                strokeCap = StrokeCap.Round,
-                            )
-                        }
-                        errors[pack.id]?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Coral,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
+                if (installedPacks.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "header-installed") {
+                        SectionLabel("Installed", Modifier.padding(top = 2.dp))
+                    }
+                    items(
+                        items = installedPacks,
+                        key = { it.id },
+                        span = { GridItemSpan(if (it.displayName.length > 26) maxLineSpan else 1) },
+                    ) { pack ->
+                        LanguageTile(
+                            pack = pack,
+                            isInstalled = true,
+                            progress = downloads[pack.id],
+                            error = errors[pack.id],
+                            fullWidth = pack.displayName.length > 26,
+                            onDownload = { vm.download(pack) },
+                            onDelete = { deletePack = pack },
+                        )
+                    }
+                }
+                if (availablePacks.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "header-available") {
+                        SectionLabel(
+                            if (installedPacks.isNotEmpty()) "Available" else "Languages",
+                            Modifier.padding(top = if (installedPacks.isNotEmpty()) 8.dp else 2.dp),
+                        )
+                    }
+                    items(
+                        items = availablePacks,
+                        key = { it.id },
+                        span = { GridItemSpan(if (it.displayName.length > 34) maxLineSpan else 1) },
+                    ) { pack ->
+                        LanguageTile(
+                            pack = pack,
+                            isInstalled = false,
+                            progress = downloads[pack.id],
+                            error = errors[pack.id],
+                            fullWidth = pack.displayName.length > 34,
+                            onDownload = { vm.download(pack) },
+                            onDelete = { deletePack = pack },
+                        )
                     }
                 }
             }
@@ -242,5 +202,169 @@ fun ModelsScreen(vm: KeyboardViewModel) {
             },
             dismissButton = { TextButton(onClick = { deletePack = null }) { Text("Cancel", color = Mist) } },
         )
+    }
+}
+
+@Composable
+private fun LanguageTile(
+    pack: ModelPack,
+    isInstalled: Boolean,
+    progress: Float?,
+    error: String?,
+    fullWidth: Boolean,
+    onDownload: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val isBundled = pack.id == "en-ru-uk"
+    val statusText = when {
+        progress != null -> "Downloading · ${(progress * 100).toInt()}%"
+        isInstalled && isBundled -> "Bundled · ${pack.sizeLabel}"
+        isInstalled -> "Ready · ${pack.sizeLabel}"
+        else -> pack.sizeLabel
+    }
+
+    if (fullWidth) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Surface)
+                .then(if (isInstalled) Modifier.border(1.dp, Lime.copy(alpha = 0.24f), RoundedCornerShape(18.dp)) else Modifier)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        pack.displayName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        Modifier.padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (isInstalled) Dot(Lime)
+                        Text(
+                            statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isInstalled || progress != null) Lime else Mist,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (progress == null) {
+                    PackActionButton(isInstalled, compact = true, onDownload = onDownload, onDelete = onDelete)
+                }
+            }
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(4.dp),
+                    color = Lime,
+                    trackColor = SurfaceHigh,
+                    strokeCap = StrokeCap.Round,
+                )
+            }
+            error?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = Coral, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    } else {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(if (error != null) 158.dp else 124.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Surface)
+                .then(if (isInstalled) Modifier.border(1.dp, Lime.copy(alpha = 0.24f), RoundedCornerShape(18.dp)) else Modifier)
+                .then(if (progress == null && !isInstalled) Modifier.clickable(onClick = onDownload) else Modifier)
+                .padding(14.dp),
+        ) {
+            Text(
+                pack.displayName,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                Modifier.padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (isInstalled) Dot(Lime)
+                Text(
+                    statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isInstalled || progress != null) Lime else Mist,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(4.dp),
+                    color = Lime,
+                    trackColor = SurfaceHigh,
+                    strokeCap = StrokeCap.Round,
+                )
+            } else {
+                PackActionButton(isInstalled, compact = false, onDownload = onDownload, onDelete = onDelete)
+            }
+            error?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Coral,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PackActionButton(
+    isInstalled: Boolean,
+    compact: Boolean,
+    onDownload: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    if (isInstalled) {
+        TextButton(
+            onClick = onDelete,
+            modifier = if (compact) Modifier else Modifier.fillMaxWidth().height(34.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = Mist),
+        ) {
+            Icon(Icons.Outlined.DeleteOutline, null, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Remove", style = MaterialTheme.typography.labelLarge)
+        }
+    } else {
+        Button(
+            onClick = onDownload,
+            modifier = if (compact) Modifier.height(34.dp) else Modifier.fillMaxWidth().height(34.dp),
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = SurfaceHigh,
+                contentColor = Paper,
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+        ) {
+            Icon(Icons.Outlined.Download, null, tint = Lime, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
+            Text("Get", style = MaterialTheme.typography.labelLarge)
+        }
     }
 }

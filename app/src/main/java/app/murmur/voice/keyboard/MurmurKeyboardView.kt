@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -59,7 +60,13 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private val toolbarHeight = 46 * density
     private val defaultBottomInset = 10 * density
     private var navBottomInset = 0f
-    private val bottomPadding get() = navBottomInset.coerceAtLeast(defaultBottomInset)
+    private val gestureHideBtnInset: Float
+        get() {
+            val navMode = Settings.Secure.getInt(context.contentResolver, "navigation_mode", 0)
+            val showBtn = Settings.Global.getInt(context.contentResolver, "navigation_bar_button_to_hide_keyboard", 0)
+            return if (navMode == 2 && showBtn == 1) 46 * density else 0f
+        }
+    private val bottomPadding get() = maxOf(navBottomInset, gestureHideBtnInset, defaultBottomInset)
     private val rowHeight get() = (if (settings.largeText) 56f else 49f) * density
 
     private val bgColor = 0xFF0B100D.toInt()
@@ -132,7 +139,10 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         isClickable = true
         contentDescription = "Murmur keyboard with dictation"
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            val navInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom.toFloat()
+            val navInset = maxOf(
+                insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+                insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom,
+            ).toFloat()
             if (navInset != navBottomInset) {
                 navBottomInset = navInset
                 updateVoiceBounds()
@@ -422,19 +432,35 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         textPaint.textSize = 12.5f * density
         textPaint.color = paperColor
 
-        val typeCy = typeButtonRect.centerY()
-        val typeTextBase = typeCy - (textPaint.ascent() + textPaint.descent()) / 2
-        drawKeyboardIcon(canvas, typeButtonRect.centerX() - 18 * density, typeCy, paperColor)
-        canvas.drawText("Type", typeButtonRect.centerX() + 9 * density, typeTextBase, textPaint)
+        drawIconLabelPill(canvas, typeButtonRect, "Type", 16 * density, 7 * density) { ix, iy ->
+            drawKeyboardIcon(canvas, ix, iy, paperColor)
+        }
 
         val langCy = languageButtonRect.centerY()
         val langTextBase = langCy - (textPaint.ascent() + textPaint.descent()) / 2
         canvas.drawText(language.substringBefore("-").uppercase(), languageButtonRect.centerX(), langTextBase, textPaint)
 
-        val pasteCy = pasteButtonRect.centerY()
-        val pasteTextBase = pasteCy - (textPaint.ascent() + textPaint.descent()) / 2
-        drawPasteIcon(canvas, pasteButtonRect.centerX() - 19 * density, pasteCy, paperColor)
-        canvas.drawText("Paste", pasteButtonRect.centerX() + 9 * density, pasteTextBase, textPaint)
+        drawIconLabelPill(canvas, pasteButtonRect, "Paste", 12 * density, 7 * density) { ix, iy ->
+            drawPasteIcon(canvas, ix, iy, paperColor)
+        }
+    }
+
+    private inline fun drawIconLabelPill(
+        canvas: Canvas,
+        bounds: RectF,
+        label: String,
+        iconWidth: Float,
+        spacing: Float,
+        drawIcon: (Float, Float) -> Unit,
+    ) {
+        val labelWidth = textPaint.measureText(label)
+        val totalWidth = iconWidth + spacing + labelWidth
+        val startX = bounds.centerX() - totalWidth / 2f
+        val cy = bounds.centerY()
+        drawIcon(startX + iconWidth / 2f, cy)
+        textPaint.textAlign = Paint.Align.LEFT
+        canvas.drawText(label, startX + iconWidth + spacing, cy - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
+        textPaint.textAlign = Paint.Align.CENTER
     }
 
     private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
