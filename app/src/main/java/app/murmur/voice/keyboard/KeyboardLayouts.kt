@@ -60,7 +60,7 @@ object KeyboardLayouts {
         val rows = if (mode == KeyboardMode.SYMBOLS) {
             listOf("1234567890", "@#$%&-+()", ".,?!'\":;")
         } else {
-            listOf("~`|•√π÷×¶∆", "£¢€^°={}\\_", "<>*()[]{}")
+            listOf("~`|•√π÷×¶∆", "£¢€^°={}\\_", "<>/©®™[]")
         }
         val altToggle = if (mode == KeyboardMode.SYMBOLS) "#+=" else "123"
         return rows.mapIndexed { index, row ->

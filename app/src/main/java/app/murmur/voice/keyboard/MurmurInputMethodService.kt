@@ -13,6 +13,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.core.view.WindowCompat
 import app.murmur.voice.MurmurApp
 import app.murmur.voice.PermissionActivity
 import app.murmur.voice.asr.ModelRepository
@@ -54,6 +55,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onCreateInputView(): View {
+        window?.window?.let { WindowCompat.setDecorFitsSystemWindows(it, true) }
         keyboard = MurmurKeyboardView(this, settings)
         keyboard.listener = this
         refreshKeyboardLanguage()

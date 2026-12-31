@@ -8,12 +8,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import android.database.ContentObserver
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT
 import android.widget.Toast
+import androidx.core.net.toUri
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,7 +29,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,7 +69,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -220,11 +221,24 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
         micGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refreshStatus() }
+        val imeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                refreshStatus()
+            }
+        }
         lifecycleOwner.lifecycle.addObserver(observer)
+        context.contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD),
+            false,
+            imeObserver,
+        )
         refreshStatus()
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            context.contentResolver.unregisterContentObserver(imeObserver)
+        }
     }
 
     Column(
@@ -251,8 +265,7 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(SurfaceHigh)
-                    .border(1.dp, Hairline, RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .padding(horizontal = 11.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -312,7 +325,7 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 value = testText,
                 onValueChange = { testText = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = { Text("Tap here, then hold the voice panel", color = Mist) },
+                placeholder = { Text("Tap here, then hold to speak", color = Mist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Outlined.Mic, null, tint = Lime, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (testText.isNotEmpty()) {
@@ -342,8 +355,7 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Surface)
-                .border(1.dp, Hairline, RoundedCornerShape(22.dp)),
+                .background(Surface),
         ) {
             Preference("Haptic feedback", "Subtle confirmation for every key", vm.settings.haptics) { vm.settings.updateHaptics(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
@@ -360,7 +372,6 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
                 .background(Surface)
-                .border(1.dp, Hairline, RoundedCornerShape(22.dp))
                 .clickable(onClick = onLanguages)
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -408,7 +419,6 @@ private fun VoiceHero() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(SurfaceHigh)
-            .border(1.dp, Hairline, RoundedCornerShape(28.dp))
             .padding(22.dp),
     ) {
         Text(
@@ -445,6 +455,31 @@ private fun VoiceHero() {
 
 @Composable
 private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean, onAllowMic: () -> Unit) {
+    if (enabled && selected && micGranted) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Surface)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Lime),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Check, null, tint = Ink, modifier = Modifier.size(14.dp))
+            }
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text("Ready to dictate", style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp), color = Paper)
+                Text("Enabled, selected, and microphone allowed", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+        return
+    }
     val steps = listOf(
         Triple("Enable Murmur in Android settings", "Murmur is enabled", enabled),
         Triple("Choose Murmur as your keyboard", "Murmur is your keyboard", selected),
@@ -455,7 +490,6 @@ private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean,
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .background(Surface)
-            .border(1.dp, Hairline, RoundedCornerShape(22.dp))
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
         steps.forEachIndexed { index, (pendingLabel, doneLabel, done) ->
@@ -544,7 +578,6 @@ private fun PrivacyCard() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .background(Surface)
-            .border(1.dp, Hairline, RoundedCornerShape(22.dp))
             .padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -592,7 +625,7 @@ private fun SupportCard() {
     }
 
     fun openUpi() {
-        val uri = Uri.parse("upi://pay?pa=$DONATION_UPI_ID&pn=Murmur%20Keyboard&cu=INR")
+        val uri = "upi://pay?pa=$DONATION_UPI_ID&pn=Murmur%20Keyboard&cu=INR".toUri()
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: ActivityNotFoundException) {
@@ -606,7 +639,6 @@ private fun SupportCard() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .background(Surface)
-            .border(1.dp, Hairline, RoundedCornerShape(22.dp))
             .padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -622,7 +654,7 @@ private fun SupportCard() {
             Text("Support Murmur", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
         }
         Text(
-            "If it helps you, optional donations are welcome via UPI. No features are locked — thank you for using Murmur.",
+            "If it helps you, optional donations are welcome via UPI. No features are locked.",
             Modifier.padding(top = 10.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = Mist,
@@ -633,8 +665,7 @@ private fun SupportCard() {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(SurfaceHigh)
-                .border(1.dp, Hairline, RoundedCornerShape(14.dp))
-                .clickable(onClick = ::copyUpi)
+                .clickable { copyUpi() }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -647,49 +678,29 @@ private fun SupportCard() {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            Text(
+                if (copied) "Copied" else "Copy",
+                style = MaterialTheme.typography.labelLarge,
+                color = Lime,
+            )
             Icon(
                 if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
                 contentDescription = "Copy UPI ID",
                 tint = Lime,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
             )
         }
         Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Button(
+            onClick = ::openUpi,
+            modifier = Modifier.fillMaxWidth().height(44.dp),
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(containerColor = LimeDark, contentColor = Lime),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
         ) {
-            OutlinedButton(
-                onClick = ::copyUpi,
-                modifier = Modifier.weight(1f).height(42.dp),
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, Hairline),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = SurfaceHigh,
-                    contentColor = Paper,
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            ) {
-                Icon(
-                    if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
-                    null,
-                    tint = Lime,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(if (copied) "Copied" else "Copy UPI", style = MaterialTheme.typography.labelLarge)
-            }
-            Button(
-                onClick = ::openUpi,
-                modifier = Modifier.weight(1f).height(42.dp),
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = LimeDark, contentColor = Lime),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            ) {
-                Icon(Icons.Outlined.FavoriteBorder, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Donate", style = MaterialTheme.typography.labelLarge)
-            }
+            Icon(Icons.Outlined.FavoriteBorder, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(7.dp))
+            Text("Donate via UPI", style = MaterialTheme.typography.labelLarge)
         }
     }
 }
