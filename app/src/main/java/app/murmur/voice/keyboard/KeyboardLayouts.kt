@@ -18,19 +18,19 @@ object KeyboardLayouts {
         if (mode == KeyboardMode.SYMBOLS || mode == KeyboardMode.SYMBOLS_2) return symbolRows(mode)
         val letters = alphabet(language)
         val rows = mutableListOf<List<Key>>()
-        if (numberRow) rows += listOf("1234567890").map { Key(it.toString()) }
+        if (numberRow) rows += listOf("1234567890".map { Key(it.toString()) })
         rows += listOf(
             letters[0].map { Key(it.toString()) },
             letters[1].map { Key(it.toString()) },
             listOf(Key("⇧", action = Key.Action.SHIFT, weight = 1.5f)) +
                 letters[2].map { Key(it.toString()) } +
                 listOf(Key("⌫", action = Key.Action.BACKSPACE, weight = 1.5f, repeatable = true)),
-            listOf(Key("123", action = Key.Action.SYMBOLS, weight = 1.5f)) +
-                listOf(Key("☺", action = Key.Action.EMOJI)) +
-                listOf(Key("space", output = " ", action = Key.Action.SPACE, weight = 5f)) +
-                listOf(Key("◉", action = Key.Action.VOICE)) +
-                listOf(Key("en", action = Key.Action.LANGUAGE)) +
-                listOf(Key("↵", action = Key.Action.ENTER, weight = 1.5f)),
+            listOf(Key("123", action = Key.Action.SYMBOLS, weight = 1.4f)) +
+                listOf(Key("☺", action = Key.Action.EMOJI, weight = 1.05f)) +
+                listOf(Key("space", output = " ", action = Key.Action.SPACE, weight = 4.6f)) +
+                listOf(Key("◉", action = Key.Action.VOICE, weight = 1.05f)) +
+                listOf(Key("en", action = Key.Action.LANGUAGE, weight = 1.05f)) +
+                listOf(Key("↵", action = Key.Action.ENTER, weight = 1.45f)),
         )
         return rows
     }
@@ -62,10 +62,19 @@ object KeyboardLayouts {
         } else {
             listOf("~`|•√π÷×¶∆", "£¢€^°={}\\_", "<>*()[]{}")
         }
-        return rows.map { row -> row.map { Key(it.toString()) } } + listOf(
+        val altToggle = if (mode == KeyboardMode.SYMBOLS) "#+=" else "123"
+        return rows.mapIndexed { index, row ->
+            val keys = row.map { Key(it.toString()) }
+            if (index == 2) {
+                listOf(Key(altToggle, action = Key.Action.SYMBOLS, weight = 1.5f)) +
+                    keys +
+                    listOf(Key("⌫", action = Key.Action.BACKSPACE, weight = 1.5f, repeatable = true))
+            } else keys
+        } + listOf(
             listOf(
                 Key("ABC", action = Key.Action.SYMBOLS, weight = 1.5f),
-                Key("⌫", action = Key.Action.BACKSPACE, weight = 1.5f, repeatable = true),
+                Key("space", output = " ", action = Key.Action.SPACE, weight = 5f),
+                Key("◉", action = Key.Action.VOICE, weight = 1.1f),
                 Key("↵", action = Key.Action.ENTER, weight = 1.5f),
             ),
         )
@@ -75,6 +84,10 @@ object KeyboardLayouts {
         listOf("😀", "😂", "🥹", "😍", "😎", "🤔", "🙌", "👍", "👎", "👏").map { Key(it) },
         listOf("❤️", "🔥", "✨", "🎉", "💡", "✅", "❌", "⭐", "💯", "🌿").map { Key(it) },
         listOf("☕", "🍕", "🚀", "📱", "💻", "📚", "🎵", "🌙", "☀️", "🌈").map { Key(it) },
-        listOf(Key("ABC", action = Key.Action.SYMBOLS), Key("space", " ", Key.Action.SPACE, 5f), Key("⌫", action = Key.Action.BACKSPACE, repeatable = true)),
+        listOf(
+            Key("ABC", action = Key.Action.SYMBOLS, weight = 1.5f),
+            Key("space", output = " ", action = Key.Action.SPACE, weight = 5f),
+            Key("⌫", action = Key.Action.BACKSPACE, weight = 1.5f, repeatable = true),
+        ),
     )
 }

@@ -10,44 +10,60 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -61,16 +77,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -78,13 +99,20 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.murmur.voice.keyboard.MurmurInputMethodService
 import app.murmur.voice.ui.KeyboardViewModel
+import app.murmur.voice.ui.components.Dot
+import app.murmur.voice.ui.components.SectionLabel
 import app.murmur.voice.ui.screens.ModelsScreen
+import app.murmur.voice.ui.theme.Hairline
 import app.murmur.voice.ui.theme.Ink
 import app.murmur.voice.ui.theme.Lime
+import app.murmur.voice.ui.theme.LimeDark
 import app.murmur.voice.ui.theme.Mist
 import app.murmur.voice.ui.theme.MurmurTheme
+import app.murmur.voice.ui.theme.Outline
+import app.murmur.voice.ui.theme.Paper
 import app.murmur.voice.ui.theme.Surface
 import app.murmur.voice.ui.theme.SurfaceHigh
+import kotlin.math.PI
 import kotlin.math.sin
 
 class MainActivity : ComponentActivity() {
@@ -92,6 +120,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val darkBar = Ink.toArgb()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(darkBar),
+            navigationBarStyle = SystemBarStyle.dark(darkBar),
+        )
         setContent { MurmurTheme { KeyboardApp(vm) } }
     }
 }
@@ -116,18 +149,33 @@ private fun KeyboardApp(vm: KeyboardViewModel) {
 }
 
 @Composable
-private fun ScaffoldWithNav(nav: NavHostController, route: String, items: List<NavItem>, content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit) {
-    androidx.compose.material3.Scaffold(
+private fun ScaffoldWithNav(
+    nav: NavHostController,
+    route: String,
+    items: List<NavItem>,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    Scaffold(
         containerColor = Ink,
         bottomBar = {
-            NavigationBar(containerColor = Ink) {
-                items.forEach { item ->
-                    NavigationBarItem(
-                        selected = route == item.route,
-                        onClick = { nav.navigate(item.route) { launchSingleTop = true } },
-                        icon = { Icon(item.icon, item.label) },
-                        label = { Text(item.label) },
-                    )
+            Column {
+                HorizontalDivider(color = Hairline, thickness = 1.dp)
+                NavigationBar(containerColor = Ink, tonalElevation = 0.dp) {
+                    items.forEach { item ->
+                        NavigationBarItem(
+                            selected = route == item.route,
+                            onClick = { nav.navigate(item.route) { launchSingleTop = true } },
+                            icon = { Icon(item.icon, item.label) },
+                            label = { Text(item.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Lime,
+                                selectedTextColor = Lime,
+                                indicatorColor = LimeDark,
+                                unselectedIconColor = Mist,
+                                unselectedTextColor = Mist,
+                            ),
+                        )
+                    }
                 }
             }
         },
@@ -168,14 +216,52 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
-        Text("murmur", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 22.dp))
-        Text("A keyboard that starts with your voice.", style = MaterialTheme.typography.bodyLarge, color = Mist)
-        Spacer(Modifier.height(22.dp))
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = buildAnnotatedString {
+                    append("murmur")
+                    withStyle(SpanStyle(color = Lime)) { append(".") }
+                },
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(SurfaceHigh)
+                    .border(1.dp, Hairline, RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Dot(Lime)
+                Text("OFFLINE", style = MaterialTheme.typography.labelMedium, color = Mist)
+            }
+        }
+        Text(
+            "A keyboard that starts with your voice.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Mist,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+
+        Spacer(Modifier.height(20.dp))
         VoiceHero()
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
         StatusCard(enabled, selected, micGranted) { permission.launch(Manifest.permission.RECORD_AUDIO) }
         Spacer(Modifier.height(14.dp))
+
         Button(
             onClick = {
                 when {
@@ -191,120 +277,289 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 }
             },
             modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink),
         ) {
-            Text(when { !enabled -> "Enable Murmur"; !selected -> "Choose Murmur"; else -> "Try voice typing" }, fontWeight = FontWeight.SemiBold)
+            val icon = when {
+                !enabled -> Icons.Outlined.Settings
+                !selected -> Icons.Outlined.Keyboard
+                else -> Icons.Outlined.Mic
+            }
+            val label = when {
+                !enabled -> "Enable Murmur"
+                !selected -> "Choose Murmur"
+                else -> "Try voice typing"
+            }
+            Icon(icon, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
         }
+
         if (enabled && selected) {
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = testText,
                 onValueChange = { testText = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = { Text("Tap here, then hold the voice panel") }, singleLine = true,
+                placeholder = { Text("Tap here, then hold the voice panel", color = Mist) },
+                leadingIcon = { Icon(Icons.Outlined.Mic, null, tint = Lime, modifier = Modifier.size(18.dp)) },
+                trailingIcon = {
+                    if (testText.isNotEmpty()) {
+                        IconButton(onClick = { testText = "" }) {
+                            Icon(Icons.Outlined.Close, "Clear text", tint = Mist, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                },
+                singleLine = true,
                 shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Lime,
+                    unfocusedBorderColor = Hairline,
+                    focusedContainerColor = Surface,
+                    unfocusedContainerColor = Surface,
+                    cursorColor = Lime,
+                    focusedTextColor = Paper,
+                    unfocusedTextColor = Paper,
+                ),
             )
         }
-        Spacer(Modifier.height(24.dp))
-        SectionTitle("Make it yours")
-        Column(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(22.dp)).background(Surface)) {
+
+        Spacer(Modifier.height(26.dp))
+        SectionLabel("Make it yours")
+        Spacer(Modifier.height(10.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Surface)
+                .border(1.dp, Hairline, RoundedCornerShape(22.dp)),
+        ) {
             Preference("Haptic feedback", "Subtle confirmation for every key", vm.settings.haptics) { vm.settings.updateHaptics(it) }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference("Number row", "Keep digits within easy reach", vm.settings.numberRow) { vm.settings.updateNumberRow(it) }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference("Larger keys", "Improve visibility and touch targets", vm.settings.largeText) { vm.settings.updateLargeText(it) }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference("Auto-capitalize", "Capitalize the start of sentences", vm.settings.autoCapitalize) { vm.settings.updateAutoCapitalize(it) }
         }
-        Spacer(Modifier.height(22.dp))
+
+        Spacer(Modifier.height(16.dp))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).clickable(onClick = onLanguages).padding(18.dp),
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Surface)
+                .border(1.dp, Hairline, RoundedCornerShape(22.dp))
+                .clickable(onClick = onLanguages)
+                .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.Language, null, tint = Lime)
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text("Languages", style = MaterialTheme.typography.titleMedium)
-                Text("English, Russian, and Ukrainian are bundled. Add more voices for offline dictation.", style = MaterialTheme.typography.bodyMedium, color = Mist)
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(LimeDark),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Language, null, tint = Lime, modifier = Modifier.size(20.dp))
             }
-            Text("›", style = MaterialTheme.typography.headlineMedium)
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text("Languages", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "English, Russian, and Ukrainian are bundled. Add more voices for offline dictation.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Mist,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Icon(Icons.Outlined.ChevronRight, null, tint = Mist)
         }
-        Spacer(Modifier.height(22.dp))
+
+        Spacer(Modifier.height(16.dp))
         PrivacyCard()
-        Spacer(Modifier.height(30.dp))
+        Spacer(Modifier.height(28.dp))
     }
 }
 
 @Composable
 private fun VoiceHero() {
     val transition = rememberInfiniteTransition(label = "wave")
-    val phase by transition.animateFloat(0f, 6.28f, infiniteRepeatable(tween(2600)), label = "phase")
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(SurfaceHigh).padding(24.dp)) {
-        Text("Say it.\nSee it.", style = MaterialTheme.typography.displaySmall.copy(fontSize = 42.sp, lineHeight = 44.sp))
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing)),
+        label = "phase",
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(SurfaceHigh)
+            .border(1.dp, Hairline, RoundedCornerShape(28.dp))
+            .padding(22.dp),
+    ) {
+        Text(
+            "Say it.\nSee it.",
+            style = MaterialTheme.typography.displaySmall.copy(fontSize = 40.sp, lineHeight = 42.sp),
+        )
         Spacer(Modifier.height(18.dp))
-        Canvas(Modifier.fillMaxWidth().height(64.dp)) {
-            val bars = 46
+        Canvas(Modifier.fillMaxWidth().height(56.dp)) {
+            val bars = 40
+            val stroke = 3.dp.toPx()
             for (i in 0 until bars) {
-                val x = size.width * i / (bars - 1)
+                val t = i.toFloat() / (bars - 1)
+                val x = size.width * t
+                val envelope = 0.22f + 0.78f * sin(t * PI).toFloat()
                 val wave = (sin(i * 0.62f + phase) + 1f) / 2f
-                val h = 8f + wave * size.height * 0.72f
-                drawLine(Lime, Offset(x, size.height / 2 - h / 2), Offset(x, size.height / 2 + h / 2), strokeWidth = 4f)
+                val h = (6.dp.toPx() + wave * size.height * 0.78f * envelope).coerceAtMost(size.height)
+                drawLine(
+                    color = Lime.copy(alpha = 0.35f + 0.65f * envelope),
+                    start = Offset(x, size.height / 2 - h / 2),
+                    end = Offset(x, size.height / 2 + h / 2),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text("Hold the voice panel while you speak. Release to insert naturally formatted text.", color = Mist, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "Hold the voice panel while you speak. Release to insert naturally formatted text.",
+            color = Mist,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
 @Composable
 private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean, onAllowMic: () -> Unit) {
     val steps = listOf(
-        "Enable Murmur in Android settings" to enabled,
-        "Choose Murmur as your keyboard" to selected,
-        "Allow microphone for voice typing" to micGranted,
+        Triple("Enable Murmur in Android settings", "Murmur is enabled", enabled),
+        Triple("Choose Murmur as your keyboard", "Murmur is your keyboard", selected),
+        Triple("Allow microphone for voice typing", "Microphone access allowed", micGranted),
     )
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) {
-        steps.forEach { (label, done) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(26.dp).height(26.dp).clip(RoundedCornerShape(50)).background(if (done) Lime else SurfaceHigh), contentAlignment = Alignment.Center) {
-                    if (done) Icon(Icons.Outlined.Check, null, tint = Ink, modifier = Modifier.width(16.dp).height(16.dp))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Surface)
+            .border(1.dp, Hairline, RoundedCornerShape(22.dp))
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    ) {
+        steps.forEachIndexed { index, (pendingLabel, doneLabel, done) ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(if (done) Lime else SurfaceHigh)
+                        .border(if (done) 0.dp else 1.dp, if (done) Lime else Outline, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (done) {
+                        Icon(Icons.Outlined.Check, null, tint = Ink, modifier = Modifier.size(15.dp))
+                    } else {
+                        Text(
+                            "${index + 1}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Mist,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
-                val display = when {
-                    done && label.startsWith("Enable") -> "Murmur is enabled"
-                    done && label.startsWith("Choose") -> "Murmur is your keyboard"
-                    done && label.startsWith("Allow") -> "Microphone access allowed"
-                    else -> label
-                }
-                Text(display, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium, color = if (done) Mist else MaterialTheme.colorScheme.onSurface)
+                Text(
+                    if (done) doneLabel else pendingLabel,
+                    Modifier.padding(start = 12.dp).weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (done) Mist else Paper,
+                )
+            }
+            if (index < steps.lastIndex) {
+                HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = 38.dp))
             }
         }
         if (enabled && !micGranted) {
-            Text("Allow microphone", Modifier.clip(RoundedCornerShape(50)).background(Lime).clickable(onClick = onAllowMic).padding(horizontal = 16.dp, vertical = 9.dp), color = Ink, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = onAllowMic,
+                modifier = Modifier.fillMaxWidth().height(42.dp),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = LimeDark, contentColor = Lime),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            ) {
+                Icon(Icons.Outlined.Mic, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("Allow microphone", style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
 
 @Composable
 private fun Preference(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Mist)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Mist, modifier = Modifier.padding(top = 2.dp))
         }
-        Switch(checked, onChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Ink,
+                checkedTrackColor = Lime,
+                uncheckedThumbColor = Mist,
+                uncheckedTrackColor = SurfaceHigh,
+                uncheckedBorderColor = Outline,
+            ),
+        )
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Mist)
-}
-
-@Composable
 private fun PrivacyCard() {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Surface)
+            .border(1.dp, Hairline, RoundedCornerShape(22.dp))
+            .padding(18.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Lock, null, tint = Lime)
-            Text("Private by design", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleMedium)
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(LimeDark),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Lock, null, tint = Lime, modifier = Modifier.size(18.dp))
+            }
+            Text("Private by design", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
         }
-        Text("Speech recognition runs on your device. No account, ads, analytics, or cloud transcription. Your words never become someone else's data.",
-            Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = Mist)
-        Text("Free and open source · GPL-3.0", Modifier.padding(top = 12.dp), color = Lime, style = MaterialTheme.typography.labelLarge)
+        Text(
+            "Speech recognition runs on your device. No account, ads, analytics, or cloud transcription. Your words never become someone else's data.",
+            Modifier.padding(top = 10.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Mist,
+        )
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(LimeDark)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Text("Free and open source · GPL-3.0", color = Lime, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
