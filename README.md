@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="store/feature-graphic-1024x500.png" alt="Murmur Keyboard — Private voice typing. On-device. Open source." width="100%">
+</p>
+
 # Murmur Keyboard
 
-Source: https://github.com/Mraghuvaran/murmur-keyboard
+Source: https://github.com/Mraghuvaran/murmur-keyboard · [Latest Release](https://github.com/Mraghuvaran/murmur-keyboard/releases) · [Changelog](CHANGELOG.md)
 
 Murmur is a free, open-source Android keyboard built around **TinyASR**, Telegram's
 quantized on-device speech-recognition engine. Its default surface is a voice canvas:
