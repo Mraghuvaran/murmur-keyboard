@@ -16,7 +16,6 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT
 import android.widget.Toast
-import androidx.core.net.toUri
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,9 +38,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,8 +55,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
@@ -91,16 +95,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -141,7 +147,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class NavItem(val route: String, val label: String, val icon: ImageVector)
+private data class NavItem(val route: String, val labelRes: Int, val icon: ImageVector)
 
 @Composable
 private fun KeyboardApp(vm: KeyboardViewModel) {
@@ -149,13 +155,15 @@ private fun KeyboardApp(vm: KeyboardViewModel) {
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route ?: "setup"
     val destinations = listOf(
-        NavItem("setup", "Setup", Icons.Outlined.Mic),
-        NavItem("languages", "Languages", Icons.Outlined.Language),
+        NavItem("setup", R.string.nav_setup, Icons.Outlined.Mic),
+        NavItem("languages", R.string.nav_languages, Icons.Outlined.Language),
+        NavItem("about", R.string.nav_about, Icons.Outlined.Info),
     )
     ScaffoldWithNav(nav, route, destinations) { padding ->
         NavHost(nav, "setup", Modifier.padding(padding)) {
             composable("setup") { SetupScreen(vm) { nav.navigate("languages") } }
             composable("languages") { ModelsScreen(vm) }
+            composable("about") { AboutScreen() }
         }
     }
 }
@@ -174,11 +182,12 @@ private fun ScaffoldWithNav(
                 HorizontalDivider(color = Hairline, thickness = 1.dp)
                 NavigationBar(containerColor = Ink, tonalElevation = 0.dp) {
                     items.forEach { item ->
+                        val label = stringResource(item.labelRes)
                         NavigationBarItem(
                             selected = route == item.route,
                             onClick = { nav.navigate(item.route) { launchSingleTop = true } },
-                            icon = { Icon(item.icon, item.label) },
-                            label = { Text(item.label) },
+                            icon = { Icon(item.icon, label) },
+                            label = { Text(label) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Lime,
                                 selectedTextColor = Lime,
@@ -210,6 +219,8 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         micGranted = it
     }
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
     fun refreshStatus() {
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -256,7 +267,7 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
         ) {
             Text(
                 text = buildAnnotatedString {
-                    append("murmur")
+                    append(stringResource(R.string.setup_wordmark))
                     withStyle(SpanStyle(color = Lime)) { append(".") }
                 },
                 style = MaterialTheme.typography.headlineMedium,
@@ -270,18 +281,20 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Dot(Lime)
-                Text("OFFLINE", style = MaterialTheme.typography.labelMedium, color = Mist)
+                Text(stringResource(R.string.offline_badge), style = MaterialTheme.typography.labelMedium, color = Mist)
             }
         }
         Text(
-            "A keyboard that starts with your voice.",
+            stringResource(R.string.setup_tagline),
             style = MaterialTheme.typography.bodyMedium,
             color = Mist,
             modifier = Modifier.padding(top = 2.dp),
         )
 
-        Spacer(Modifier.height(20.dp))
-        VoiceHero()
+        if (!imeVisible) {
+            Spacer(Modifier.height(20.dp))
+            VoiceHero()
+        }
         Spacer(Modifier.height(16.dp))
         StatusCard(enabled, selected, micGranted)
         Spacer(Modifier.height(14.dp))
@@ -301,7 +314,7 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(54.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink),
         ) {
@@ -310,12 +323,14 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 !selected -> Icons.Outlined.Keyboard
                 else -> Icons.Outlined.Mic
             }
-            val label = when {
-                !enabled -> "Enable Murmur"
-                !selected -> "Choose Murmur"
-                !micGranted -> "Allow microphone"
-                else -> "Try voice typing"
-            }
+            val label = stringResource(
+                when {
+                    !enabled -> R.string.cta_enable
+                    !selected -> R.string.cta_choose
+                    !micGranted -> R.string.cta_allow_mic
+                    else -> R.string.cta_try
+                },
+            )
             Icon(icon, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
@@ -327,12 +342,14 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 value = testText,
                 onValueChange = { testText = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = { Text("Tap here, then hold to speak", color = Mist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = {
+                    Text(stringResource(R.string.test_field_placeholder), color = Mist, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
                 leadingIcon = { Icon(Icons.Outlined.Mic, null, tint = Lime, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (testText.isNotEmpty()) {
                         IconButton(onClick = { testText = "" }) {
-                            Icon(Icons.Outlined.Close, "Clear text", tint = Mist, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.Close, stringResource(R.string.test_field_clear), tint = Mist, modifier = Modifier.size(18.dp))
                         }
                     }
                 },
@@ -351,7 +368,7 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
         }
 
         Spacer(Modifier.height(26.dp))
-        SectionLabel("Make it yours")
+        SectionLabel(stringResource(R.string.section_make_it_yours))
         Spacer(Modifier.height(10.dp))
         Column(
             Modifier
@@ -359,39 +376,46 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 .clip(RoundedCornerShape(22.dp))
                 .background(Surface),
         ) {
-            Preference("Haptic feedback", "Subtle confirmation for every key", vm.settings.haptics) { vm.settings.updateHaptics(it) }
+            Preference(stringResource(R.string.pref_haptics_title), stringResource(R.string.pref_haptics_body), vm.settings.haptics) { vm.settings.updateHaptics(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
-            Preference("Number row", "Keep digits within easy reach", vm.settings.numberRow) { vm.settings.updateNumberRow(it) }
+            Preference(stringResource(R.string.pref_number_title), stringResource(R.string.pref_number_body), vm.settings.numberRow) { vm.settings.updateNumberRow(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
-            Preference("Larger keys", "Improve visibility and touch targets", vm.settings.largeText) { vm.settings.updateLargeText(it) }
+            Preference(stringResource(R.string.pref_large_title), stringResource(R.string.pref_large_body), vm.settings.largeText) { vm.settings.updateLargeText(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
-            Preference("Auto-capitalize", "Capitalize the start of sentences", vm.settings.autoCapitalize) { vm.settings.updateAutoCapitalize(it) }
+            Preference(stringResource(R.string.pref_autocap_title), stringResource(R.string.pref_autocap_body), vm.settings.autoCapitalize) { vm.settings.updateAutoCapitalize(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
-            Preference("Autocorrect", "Fix likely typos when you press space (English)", vm.settings.autocorrect) { vm.settings.updateAutocorrect(it) }
+            Preference(stringResource(R.string.pref_autocorrect_title), stringResource(R.string.pref_autocorrect_body), vm.settings.autocorrect) { vm.settings.updateAutocorrect(it) }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
+            Preference(stringResource(R.string.pref_suggestions_title), stringResource(R.string.pref_suggestions_body), vm.settings.suggestions) { vm.settings.updateSuggestions(it) }
         }
 
         Spacer(Modifier.height(16.dp))
-        SectionLabel("Keyboard height")
+        SectionLabel(stringResource(R.string.section_keyboard_height))
         Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf(0 to "Compact", 1 to "Default", 2 to "Tall").forEach { (value, label) ->
-                val selected = vm.settings.keyboardHeight == value
+            listOf(
+                0 to stringResource(R.string.height_compact),
+                1 to stringResource(R.string.height_default),
+                2 to stringResource(R.string.height_tall),
+            ).forEach { (value, label) ->
+                val selectedHeight = vm.settings.keyboardHeight == value
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(46.dp)
+                        .heightIn(min = 46.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(if (selected) Lime else SurfaceHigh)
-                        .clickable { vm.settings.updateKeyboardHeight(value) },
+                        .background(if (selectedHeight) Lime else SurfaceHigh)
+                        .clickable { vm.settings.updateKeyboardHeight(value) }
+                        .padding(horizontal = 6.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         label,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) Ink else Paper,
+                        color = if (selectedHeight) Ink else Paper,
                     )
                 }
             }
@@ -417,9 +441,9 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 Icon(Icons.Outlined.Language, null, tint = Lime, modifier = Modifier.size(20.dp))
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text("Languages", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.languages_card_title), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "English, Russian, and Ukrainian are bundled. Add more voices for offline dictation.",
+                    stringResource(R.string.languages_card_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = Mist,
                     modifier = Modifier.padding(top = 2.dp),
@@ -427,11 +451,6 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
             }
             Icon(Icons.Outlined.ChevronRight, null, tint = Mist)
         }
-
-        Spacer(Modifier.height(16.dp))
-        PrivacyCard()
-        Spacer(Modifier.height(16.dp))
-        SupportCard()
         Spacer(Modifier.height(28.dp))
     }
 }
@@ -453,7 +472,7 @@ private fun VoiceHero() {
             .padding(22.dp),
     ) {
         Text(
-            "Say it.\nSee it.",
+            stringResource(R.string.hero_title),
             style = MaterialTheme.typography.displaySmall.copy(fontSize = 40.sp, lineHeight = 42.sp),
         )
         Spacer(Modifier.height(18.dp))
@@ -476,11 +495,7 @@ private fun VoiceHero() {
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text(
-            "Hold the voice panel while you speak. Release to insert naturally formatted text.",
-            color = Mist,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Text(stringResource(R.string.hero_body), color = Mist, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -505,16 +520,16 @@ private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean)
                 Icon(Icons.Outlined.Check, null, tint = Ink, modifier = Modifier.size(14.dp))
             }
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text("Ready to dictate", style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp), color = Paper)
-                Text("Enabled, selected, and microphone allowed", style = MaterialTheme.typography.bodySmall, color = Mist)
+                Text(stringResource(R.string.status_ready_title), style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp), color = Paper)
+                Text(stringResource(R.string.status_ready_body), style = MaterialTheme.typography.bodySmall, color = Mist)
             }
         }
         return
     }
     val steps = listOf(
-        Triple("Enable Murmur in Android settings", "Murmur is enabled", enabled),
-        Triple("Choose Murmur as your keyboard", "Murmur is your keyboard", selected),
-        Triple("Allow microphone for voice typing", "Microphone access allowed", micGranted),
+        Triple(R.string.step_enable_pending, R.string.step_enable_done, enabled),
+        Triple(R.string.step_choose_pending, R.string.step_choose_done, selected),
+        Triple(R.string.step_mic_pending, R.string.step_mic_done, micGranted),
     )
     Column(
         Modifier
@@ -523,7 +538,7 @@ private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean)
             .background(Surface)
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
-        steps.forEachIndexed { index, (pendingLabel, doneLabel, done) ->
+        steps.forEachIndexed { index, (pendingRes, doneRes, done) ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -539,15 +554,11 @@ private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean)
                     if (done) {
                         Icon(Icons.Outlined.Check, null, tint = Ink, modifier = Modifier.size(15.dp))
                     } else {
-                        Text(
-                            "${index + 1}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Mist,
-                        )
+                        Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = Mist)
                     }
                 }
                 Text(
-                    if (done) doneLabel else pendingLabel,
+                    stringResource(if (done) doneRes else pendingRes),
                     Modifier.padding(start = 12.dp).weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (done) Mist else Paper,
@@ -570,7 +581,7 @@ private fun Preference(title: String, subtitle: String, checked: Boolean, onChan
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Mist, modifier = Modifier.padding(top = 2.dp))
         }
         Switch(
@@ -584,6 +595,108 @@ private fun Preference(title: String, subtitle: String, checked: Boolean, onChan
                 uncheckedBorderColor = Outline,
             ),
         )
+    }
+}
+
+@Composable
+private fun AboutScreen() {
+    val context = LocalContext.current
+    val version = remember { BuildConfig.VERSION_NAME }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+    ) {
+        Text(
+            stringResource(R.string.about_title),
+            style = MaterialTheme.typography.displaySmall,
+            modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
+        )
+        Text(
+            stringResource(R.string.about_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Mist,
+            modifier = Modifier.padding(bottom = 14.dp),
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(LimeDark)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.about_version, version),
+                style = MaterialTheme.typography.labelLarge,
+                color = Lime,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        PrivacyCard()
+        Spacer(Modifier.height(14.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Surface)
+                .padding(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LimeDark),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.Code, null, tint = Lime, modifier = Modifier.size(18.dp))
+                }
+                Text(stringResource(R.string.about_source_title), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
+            }
+            Text(
+                stringResource(R.string.about_source_body),
+                Modifier.padding(top = 10.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Mist,
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/Mraghuvaran/murmur-keyboard".toUri()))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, "https://github.com/Mraghuvaran/murmur-keyboard", Toast.LENGTH_LONG).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = LimeDark, contentColor = Lime),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            ) {
+                Text(stringResource(R.string.about_source_action), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Surface)
+                .padding(18.dp),
+        ) {
+            Text(stringResource(R.string.about_licenses_title), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
+            Text(
+                stringResource(R.string.about_licenses_body),
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = Mist,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        SupportCard()
+        Spacer(Modifier.height(28.dp))
     }
 }
 
@@ -606,10 +719,10 @@ private fun PrivacyCard() {
             ) {
                 Icon(Icons.Outlined.Lock, null, tint = Lime, modifier = Modifier.size(18.dp))
             }
-            Text("Private by design", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.privacy_title), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
         }
         Text(
-            "Speech recognition runs on your device. No account, ads, analytics, or cloud transcription. Your words never become someone else's data.",
+            stringResource(R.string.privacy_body),
             Modifier.padding(top = 10.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = Mist,
@@ -621,7 +734,7 @@ private fun PrivacyCard() {
                 .background(LimeDark)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
-            Text("Free and open source · GPL-3.0", color = Lime, style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.privacy_badge), color = Lime, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -637,7 +750,7 @@ private fun SupportCard() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("Murmur UPI ID", DONATION_UPI_ID))
         copied = true
-        if (showToast) Toast.makeText(context, "UPI ID copied", Toast.LENGTH_SHORT).show()
+        if (showToast) Toast.makeText(context, context.getString(R.string.toast_upi_copied), Toast.LENGTH_SHORT).show()
     }
 
     fun openUpi() {
@@ -646,7 +759,7 @@ private fun SupportCard() {
             context.startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: ActivityNotFoundException) {
             copyUpi(showToast = false)
-            Toast.makeText(context, "No UPI app found. UPI ID copied instead.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.toast_no_upi), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -667,10 +780,10 @@ private fun SupportCard() {
             ) {
                 Icon(Icons.Outlined.FavoriteBorder, null, tint = Lime, modifier = Modifier.size(18.dp))
             }
-            Text("Support Murmur", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.support_title), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
         }
         Text(
-            "If it helps you, optional donations are welcome via UPI. No features are locked.",
+            stringResource(R.string.support_body),
             Modifier.padding(top = 10.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = Mist,
@@ -679,6 +792,7 @@ private fun SupportCard() {
         Row(
             Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(SurfaceHigh)
                 .clickable { copyUpi() }
@@ -695,13 +809,13 @@ private fun SupportCard() {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (copied) "Copied" else "Copy",
+                stringResource(if (copied) R.string.support_copied else R.string.support_copy),
                 style = MaterialTheme.typography.labelLarge,
                 color = Lime,
             )
             Icon(
                 if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
-                contentDescription = "Copy UPI ID",
+                contentDescription = stringResource(R.string.support_copy_cd),
                 tint = Lime,
                 modifier = Modifier.size(16.dp),
             )
@@ -709,14 +823,14 @@ private fun SupportCard() {
         Spacer(Modifier.height(10.dp))
         Button(
             onClick = ::openUpi,
-            modifier = Modifier.fillMaxWidth().height(44.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(containerColor = LimeDark, contentColor = Lime),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
         ) {
             Icon(Icons.Outlined.FavoriteBorder, null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(7.dp))
-            Text("Donate via UPI", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.support_donate), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

@@ -2,6 +2,7 @@ package app.murmur.voice.autocorrect
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -35,5 +36,27 @@ class AutocorrectEngineTest {
         assertNull(engine.fix("zzzzzz"))
         // The model is deliberately conservative when it has no context to learn from.
         assertNull(engine.fix("TEH"))
+    }
+
+    @Test
+    fun completesPartialWordsTowardListedWords() {
+        val suffix = engine.completeWord("i will see you tomo")
+        assertEquals("rrow", suffix)
+        assertEquals("i will see you tomorrow", "i will see you tomo" + suffix)
+        assertNull(engine.completeWord("i will see you tomorrow"))
+    }
+
+    @Test
+    fun hintsTheThreeMostLikelyNextLetters() {
+        val hints = engine.topNextLetters("i think th")
+        assertEquals(3, hints.size)
+        assertTrue(hints.all { it.length == 1 && it[0] in 'a'..'z' })
+    }
+
+    @Test
+    fun remembersUserWordsAfterUndo() {
+        assertEquals("work", engine.fix("wrok"))
+        engine.addUserWord("wrok")
+        assertNull(engine.fix("wrok"))
     }
 }
