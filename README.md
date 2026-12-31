@@ -19,13 +19,16 @@ hold to speak, watch live recognition, then release to insert text into any app.
 
 ## Features
 
-- Voice-first keyboard with a live waveform and recognition preview.
-- Native QWERTY, numbers, symbols, emoji, Cyrillic, Greek, Hebrew, Arabic, Persian,
-  Armenian, Georgian, Hindi, and Thai layouts.
-- TinyASR streaming recognition with punctuation and full-context finishing.
-- English/Russian/Ukrainian pack bundled; 38 total packs covering 81 language variants available for verified download.
-- Haptics, optional number row, larger keys, and auto-capitalization.
-- No transcript history: dictated text goes only into the active Android input field.
+- **Voice-first keyboard:** live symmetric-envelope waveform, recognition preview, and punctuation/full-context finishing powered by on-device **TinyASR**.
+- **Smart typing (36 KB offline model, English):** bundled `makes-sense/keyboard-36kb` character LM (35,856 params) adds inline ghost word-completion (space accepts, keep typing to replace), three lime next-letter hint dots, and backspace-undo autocorrect that learns your words into a local personal dictionary.
+- **Full typed layouts:** QWERTY, numbers, symbols, emoji, Cyrillic, Greek, Hebrew, Arabic, Persian, Armenian, Georgian, Hindi, and Thai — with long-press alternate characters, press-preview bubble, double-tap Caps Lock, cursor slide on the spacebar, and configurable keyboard height (`Compact` / `Default` / `Tall`).
+- **Offline multilingual packs:** English, Russian, and Ukrainian bundled (with localized UI in English, Russian, and Ukrainian); 38 total packs covering 81 language variants downloadable over HTTPS with SHA-256 verification.
+- **Languages & About tabs:** Installed/Available filter, storage usage summary, download Retry, protected bundled pack, app version, GitHub link, privacy card, credits, and optional UPI support.
+- **Accessibility & RTL:** TalkBack/switch-access virtual nodes for every drawn key, toolbar button, and voice control (with live Shift/Caps Lock and dictation state announcements), 48 dp touch targets, ≥3:1 idle waveform contrast, collapsible setup hero while the keyboard is open, and `supportsRtl` enabled.
+- **Bundled typography:** Instrument Serif (display/headings) + Inter (UI/keys) with the serif wordmark launcher icon.
+- **No transcript history:** dictated text goes only into the active Android input field.
+
+See the latest demo kit in [`store/demo/`](store/demo/) ([poster](store/demo/poster.png), [demo video](store/demo/murmur-demo-v1.0.3.mp4), and [post copy](store/demo/x-post.md)).
 
 ## Build
 
@@ -94,5 +97,7 @@ also GPL-3.0-or-later. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 
 - Engine and models: https://huggingface.co/TelegramMessenger/TinyASR
 - Native engine: https://github.com/dkaraush/tinyasr
+- Smart typing / autocorrect model: `makes-sense/keyboard-36kb` (Apache-2.0, see `third_party/makes-sense/LICENSE`)
+- Typography: Instrument Serif & Inter (SIL OFL-1.1)
 - Silero VAD: MIT
 - Training corpus: YODAS v3, primarily CC BY 3.0

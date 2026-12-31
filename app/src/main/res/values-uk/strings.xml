@@ -1,0 +1,133 @@
+<resources>
+    <string name="app_name">Murmur Keyboard</string>
+    <string name="ime_label">Murmur Keyboard</string>
+    <string name="tagline">Приватне мовлення будь-якою мовою.</string>
+
+    <!-- Navigation -->
+    <string name="nav_setup">Налаштування</string>
+    <string name="nav_languages">Мови</string>
+    <string name="nav_about">Про застосунок</string>
+
+    <!-- Setup -->
+    <string name="setup_wordmark">murmur</string>
+    <string name="setup_tagline">Клавіатура, що починається з голосу.</string>
+    <string name="offline_badge">ОФЛАЙН</string>
+    <string name="hero_title">Скажи.\nПобач.</string>
+    <string name="hero_body">Утримуйте голосову панель під час мовлення. Відпустіть, щоб вставити текст із пунктуацією.</string>
+    <string name="status_ready_title">Готово до диктування</string>
+    <string name="status_ready_body">Увімкнено, вибрано та доступ до мікрофона надано</string>
+    <string name="step_enable_pending">Увімкніть Murmur у налаштуваннях Android</string>
+    <string name="step_enable_done">Murmur увімкнено</string>
+    <string name="step_choose_pending">Виберіть Murmur основною клавіатурою</string>
+    <string name="step_choose_done">Murmur вибрано клавіатурою</string>
+    <string name="step_mic_pending">Надайте доступ до мікрофона для диктування</string>
+    <string name="step_mic_done">Доступ до мікрофона надано</string>
+    <string name="cta_enable">Увімкнути Murmur</string>
+    <string name="cta_choose">Вибрати Murmur</string>
+    <string name="cta_allow_mic">Дозволити мікрофон</string>
+    <string name="cta_try">Спробувати голосове введення</string>
+    <string name="test_field_placeholder">Торкніться тут і утримуйте панель</string>
+    <string name="test_field_clear">Очистити текст</string>
+    <string name="section_make_it_yours">Під себе</string>
+    <string name="pref_haptics_title">Вібрація</string>
+    <string name="pref_haptics_body">Легкий відгук для кожної клавіші</string>
+    <string name="pref_number_title">Рядок цифр</string>
+    <string name="pref_number_body">Цифри завжди під рукою</string>
+    <string name="pref_large_title">Великі клавіші</string>
+    <string name="pref_large_body">Краща видимість і більші зони натискання</string>
+    <string name="pref_autocap_title">Автовеликі літери</string>
+    <string name="pref_autocap_body">Починати речення з великої літери</string>
+    <string name="pref_autocorrect_title">Автовиправлення</string>
+    <string name="pref_autocorrect_body">Виправляти одруки після пробілу (англійська)</string>
+    <string name="pref_suggestions_title">Підказки слів</string>
+    <string name="pref_suggestions_body">Доповнювати слова й підсвічувати ймовірні клавіші (англійська)</string>
+    <string name="section_keyboard_height">Висота клавіатури</string>
+    <string name="height_compact">Компактна</string>
+    <string name="height_default">Звичайна</string>
+    <string name="height_tall">Висока</string>
+    <string name="languages_card_title">Мови</string>
+    <string name="languages_card_body">Англійська, російська та українська вже вбудовані. Додайте інші голоси для офлайн-диктування.</string>
+
+    <!-- Privacy & support -->
+    <string name="privacy_title">Приватність за замовчуванням</string>
+    <string name="privacy_body">Розпізнавання мовлення працює прямо на пристрої. Без акаунта, реклами, аналітики чи хмари. Ваші слова залишаються вашими.</string>
+    <string name="privacy_badge">Вільне ПЗ · GPL-3.0</string>
+    <string name="support_title">Підтримати Murmur</string>
+    <string name="support_body">Якщо застосунок допомагає вам, ви можете зробити добровільний внесок через UPI. Усі функції безкоштовні.</string>
+    <string name="support_copy">Копіювати</string>
+    <string name="support_copied">Скопійовано</string>
+    <string name="support_copy_cd">Копіювати UPI ID</string>
+    <string name="support_donate">Підтримати через UPI</string>
+    <string name="toast_upi_copied">UPI ID скопійовано</string>
+    <string name="toast_no_upi">Застосунок UPI не знайдено. UPI ID скопійовано.</string>
+
+    <!-- Languages -->
+    <string name="languages_title">Мови</string>
+    <string name="languages_subtitle">Одне невелике завантаження на голос. Після встановлення диктування працює повністю офлайн.</string>
+    <string name="languages_search_placeholder">Знайти мову</string>
+    <string name="languages_search_clear">Очистити пошук</string>
+    <string name="languages_count">%1$d встановлено · %2$d пакетів</string>
+    <string name="languages_storage">Зайнято %1$s</string>
+    <string name="languages_filter_all">Усі</string>
+    <string name="languages_filter_installed">Встановлені</string>
+    <string name="languages_filter_available">Доступні</string>
+    <string name="languages_section_installed">Встановлені</string>
+    <string name="languages_section_available">Доступні</string>
+    <string name="languages_section_languages">Мови</string>
+    <string name="languages_match_one">1 збіг</string>
+    <string name="languages_match_many">Збігів: %1$d</string>
+    <string name="languages_empty_title">Нічого не знайдено</string>
+    <string name="languages_empty_body">Жоден офлайн-пакет не відповідає «%1$s». Спробуйте іншу назву.</string>
+    <string name="pack_bundled">Вбудований · %1$s</string>
+    <string name="pack_ready">Готовий · %1$s</string>
+    <string name="pack_downloading">Завантаження · %1$d%%</string>
+    <string name="pack_included">У комплекті</string>
+    <string name="action_get">Завантажити</string>
+    <string name="action_remove">Видалити</string>
+    <string name="action_retry">Повторити</string>
+    <string name="action_cancel">Скасувати</string>
+    <string name="dialog_remove_title">Видалити мовний пакет?</string>
+    <string name="dialog_remove_body">%1$s більше не буде доступний для диктування, доки ви не завантажите його знову.</string>
+
+    <!-- About -->
+    <string name="about_title">Про застосунок</string>
+    <string name="about_subtitle">Murmur Keyboard · приватне офлайн-введення голосом і текстом.</string>
+    <string name="about_version">Версія %1$s</string>
+    <string name="about_source_title">Вихідний код</string>
+    <string name="about_source_body">Murmur розповсюджується за ліцензією GPL-3.0-or-later. Переглядайте, перевіряйте та збирайте на GitHub.</string>
+    <string name="about_source_action">Відкрити на GitHub</string>
+    <string name="about_licenses_title">Подяки та ліцензії</string>
+    <string name="about_licenses_body">TinyASR (GPL-3.0+) · Silero VAD (MIT) · Instrument Serif і Inter (OFL-1.1) · makes-sense keyboard-36kb (Apache-2.0) · AndroidX, Compose, Kotlin, OkHttp (Apache-2.0 / MIT). Повні відомості наведено у файлі THIRD_PARTY_NOTICES.md.</string>
+
+    <!-- Service toasts -->
+    <string name="toast_install_language">Встановіть іншу мову в налаштуваннях Murmur</string>
+
+    <!-- Keyboard canvas -->
+    <string name="kb_cd">Клавіатура Murmur з диктуванням</string>
+    <string name="kb_hold_for_dictation">Утримуйте для диктування</string>
+    <string name="kb_transcribing">Розпізнавання…</string>
+    <string name="kb_listening">Слухаю…</string>
+    <string name="kb_speak_naturally">ГОВОРІТЬ ПРИРОДНО</string>
+    <string name="kb_listening_upper">СЛУХАЮ</string>
+    <string name="kb_finishing">ЗАВЕРШЕННЯ</string>
+    <string name="kb_on_device">НА ПРИСТРОЇ</string>
+    <string name="kb_hold_anywhere">Утримуйте тут і говоріть</string>
+    <string name="kb_turning_voice">Перетворюю голос на текст…</string>
+    <string name="kb_pill_type">Текст</string>
+    <string name="kb_pill_paste">Вставити</string>
+    <string name="kb_key_space">Пробіл</string>
+    <string name="kb_key_backspace">Видалити</string>
+    <string name="kb_key_enter">Введення</string>
+    <string name="kb_key_shift">Shift</string>
+    <string name="kb_key_shift_on">Shift увімкнено</string>
+    <string name="kb_key_caps_lock">Caps Lock увімкнено</string>
+    <string name="kb_key_symbols">Символи</string>
+    <string name="kb_key_emoji">Емодзі</string>
+    <string name="kb_key_language">Змінити мову</string>
+    <string name="kb_key_voice_canvas">Відкрити голосову панель</string>
+    <string name="kb_key_dictate">Утримувати для диктування</string>
+    <string name="kb_key_paste">Вставити</string>
+    <string name="kb_key_settings">Налаштування</string>
+    <string name="kb_key_hide">Сховати клавіатуру</string>
+    <string name="kb_key_type">Відкрити текстову клавіатуру</string>
+</resources>

@@ -108,6 +108,8 @@
     <string name="kb_transcribing">Transcribing…</string>
     <string name="kb_listening">Listening…</string>
     <string name="kb_speak_naturally">SPEAK NATURALLY</string>
+    <string name="kb_listening_upper">LISTENING</string>
+    <string name="kb_finishing">FINISHING</string>
     <string name="kb_on_device">ON-DEVICE</string>
     <string name="kb_hold_anywhere">Hold anywhere here to talk</string>
     <string name="kb_turning_voice">Turning your voice into text…</string>
@@ -117,6 +119,8 @@
     <string name="kb_key_backspace">Backspace</string>
     <string name="kb_key_enter">Enter</string>
     <string name="kb_key_shift">Shift</string>
+    <string name="kb_key_shift_on">Shift on</string>
+    <string name="kb_key_caps_lock">Caps lock on</string>
     <string name="kb_key_symbols">Symbols</string>
     <string name="kb_key_emoji">Emoji</string>
     <string name="kb_key_language">Switch language</string>

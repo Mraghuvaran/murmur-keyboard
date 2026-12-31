@@ -217,11 +217,13 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     }
 
     fun setDictation(preview: String, active: Boolean, processing: Boolean, level: Float = 0f) {
+        val stateChanged = active != dictating || processing != dictationProcessing
         dictationPreview = preview
         dictating = active
         dictationProcessing = processing
         amplitude = level
         invalidate()
+        if (stateChanged) notifyAccessibilityChanged()
     }
 
     private fun notifyAccessibilityChanged() {
@@ -568,7 +570,11 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.color = limeColor
         canvas.drawText(
-            if (dictationProcessing) "FINISHING" else if (dictating) "LISTENING" else context.getString(R.string.kb_speak_naturally),
+            when {
+                dictationProcessing -> context.getString(R.string.kb_finishing)
+                dictating -> context.getString(R.string.kb_listening_upper)
+                else -> context.getString(R.string.kb_speak_naturally)
+            },
             dotX + 9 * density, statusY, textPaint,
         )
         textPaint.textAlign = Paint.Align.RIGHT
@@ -1095,7 +1101,13 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         Key.Action.SPACE -> context.getString(R.string.kb_key_space)
         Key.Action.BACKSPACE -> context.getString(R.string.kb_key_backspace)
         Key.Action.ENTER -> context.getString(R.string.kb_key_enter)
-        Key.Action.SHIFT -> context.getString(R.string.kb_key_shift)
+        Key.Action.SHIFT -> context.getString(
+            when {
+                capsLock -> R.string.kb_key_caps_lock
+                mode == KeyboardMode.SHIFT -> R.string.kb_key_shift_on
+                else -> R.string.kb_key_shift
+            },
+        )
         Key.Action.SYMBOLS -> key.label
         Key.Action.EMOJI -> context.getString(R.string.kb_key_emoji)
         Key.Action.LANGUAGE -> context.getString(R.string.kb_key_language)
@@ -1104,12 +1116,18 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         else -> key.label
     }
 
+    private fun dictationNodeLabel(): String = when {
+        dictationProcessing -> context.getString(R.string.kb_transcribing)
+        dictating -> context.getString(R.string.kb_listening)
+        else -> context.getString(R.string.kb_key_dictate)
+    }
+
     private fun describeNode(id: Int): Pair<String, RectF> = when (id) {
-        VOICE_PANEL -> context.getString(R.string.kb_key_dictate) to RectF(0f, 0f, width.toFloat(), 140 * density)
+        VOICE_PANEL -> dictationNodeLabel() to RectF(0f, 0f, width.toFloat(), 140 * density)
         VOICE_TYPE -> context.getString(R.string.kb_key_type) to typeButtonRect
         VOICE_LANG -> context.getString(R.string.kb_key_language) to languageButtonRect
         VOICE_PASTE -> context.getString(R.string.kb_key_paste) to pasteButtonRect
-        TOOLBAR_MIC -> context.getString(R.string.kb_key_dictate) to RectF(toolbarMicRect.left, 0f, toolbarMicRect.right, toolbarHeight)
+        TOOLBAR_MIC -> dictationNodeLabel() to RectF(toolbarMicRect.left, 0f, toolbarMicRect.right, toolbarHeight)
         TOOLBAR_PASTE -> context.getString(R.string.kb_key_paste) to RectF(toolbarPasteRect.left, 0f, toolbarPasteRect.right, toolbarHeight)
         TOOLBAR_LANG -> context.getString(R.string.kb_key_language) to RectF(toolbarLangRect.left, 0f, toolbarLangRect.right, toolbarHeight)
         TOOLBAR_SETTINGS -> context.getString(R.string.kb_key_settings) to RectF(toolbarSettingsRect.left, 0f, toolbarSettingsRect.right, toolbarHeight)
