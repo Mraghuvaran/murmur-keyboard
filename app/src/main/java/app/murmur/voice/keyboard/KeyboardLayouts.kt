@@ -56,6 +56,21 @@ object KeyboardLayouts {
     fun alphabet(language: String): List<String> = alphabets[language.substringBefore("-")]
         ?: alphabets["en"]!!
 
+    private val alternatesByLabel: Map<String, List<String>> = mapOf(
+        "q" to listOf("1"), "w" to listOf("2"), "e" to listOf("3", "é", "è", "ë"),
+        "r" to listOf("4"), "t" to listOf("5"), "y" to listOf("6", "ý", "ÿ"),
+        "u" to listOf("7", "ú", "û", "ü"), "i" to listOf("8", "í", "î", "ï"),
+        "o" to listOf("9", "ó", "ô", "ö"), "p" to listOf("0"),
+        "a" to listOf("@", "á", "à", "ä"), "s" to listOf("#", "ß"), "d" to listOf("$"),
+        "f" to listOf("%"), "g" to listOf("&"), "h" to listOf("-"), "j" to listOf("+"),
+        "k" to listOf("("), "l" to listOf(")"),
+        "z" to listOf("*"), "x" to listOf("\""), "c" to listOf("'", "ç"),
+        "v" to listOf(":"), "b" to listOf(";"), "n" to listOf("!", "ñ"), "m" to listOf("?"),
+    )
+
+    /** Secondary characters offered by long-pressing a letter key. */
+    fun alternates(label: String): List<String> = alternatesByLabel[label.lowercase()].orEmpty()
+
     private fun symbolRows(mode: KeyboardMode): List<List<Key>> {
         val rows = if (mode == KeyboardMode.SYMBOLS) {
             listOf("1234567890", "@#$%&-+()", ".,?!'\":;")

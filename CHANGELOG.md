@@ -2,6 +2,21 @@
 
 All notable changes to Murmur Keyboard are documented in this file.
 
+## [1.0.1] - 2026-12-31
+
+### Highlights
+- **Typed keyboard redesign** (original, Samsung-inspired layout): softer rounded key caps with wider 6 dp gaps, floating press-preview bubble above the pressed key, long-press alternate characters with slide-to-select (`q`→`1`, `e`→`3/é/è/ë`, `a`→`@/á/à/ä`, …) and tiny corner hints that advertise them, and a proper IME toolbar (`Hold for dictation` pill + Paste / Language / Settings / Hide buttons).
+- **Caps lock:** double-tap Shift locks uppercase (solid lime Shift key + filled arrow); single-tap stays one-shot with a subtle LimeDark highlight.
+- **Keyboard height control:** trimmed the default typed-keyboard height (smaller toolbar and 44 dp key rows) and added a `Keyboard height: Compact / Default / Tall` setting in Setup.
+- **Spacebar** now shows the active language code instead of the word "space".
+- **Brand typography pairing:** bundled **Instrument Serif** for display and headings (`murmur.`, `Say it. See it.`, page titles, card headings) and **Inter** for body, labels, buttons, and keyboard text, so the app no longer inherits the device's custom system font. Both are OFL-licensed and credited in `THIRD_PARTY_NOTICES.md`.
+- **Linear Setup flow:** the primary action now follows the real prerequisites (`Enable Murmur → Choose Murmur → Allow microphone → Try voice typing`); the duplicate status-card button and the premature test field are gone.
+- **Keyboard icon semantics:** the typed keyboard's voice-canvas key now shows a waveform glyph, reserving the mic glyph for hold-to-dictate.
+
+### Fixes
+- Fixed the voice-canvas/typed-keyboard mic glyph collision (both previously used a microphone icon for different actions).
+- Replaced the ambiguous gear glyph in the keyboard toolbar with a sliders/settings icon.
+
 ## [1.0.0] - 2026-12-31
 
 First public release of Murmur Keyboard.

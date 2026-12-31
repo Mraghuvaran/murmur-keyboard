@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import app.murmur.voice.R
 import app.murmur.voice.data.KeyboardSettings
 import kotlin.math.PI
 import kotlin.math.abs
@@ -36,6 +37,8 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         fun onMicDown()
         fun onMicUp()
         fun onToggleKeyboard()
+        fun onHideKeyboard()
+        fun onSettings()
     }
 
     var listener: Listener? = null
@@ -55,10 +58,11 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         set(value) { field = value; invalidate() }
 
     private val density = resources.displayMetrics.density
-    private val sidePadding = 5 * density
+    private val sidePadding = 6 * density
     private val gap = 5 * density
     private val toolbarHeight = 46 * density
-    private val defaultBottomInset = 10 * density
+    private val keyRadius = 10f * density
+    private val defaultBottomInset = 8 * density
     private var navBottomInset = 0f
     private val gestureHideBtnInset: Float
         get() {
@@ -67,7 +71,12 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
             return if (navMode == 2 && showBtn == 1) 46 * density else 0f
         }
     private val bottomPadding get() = maxOf(navBottomInset, gestureHideBtnInset, defaultBottomInset)
-    private val rowHeight get() = (if (settings.largeText) 56f else 49f) * density
+    private val heightScale get() = when (settings.keyboardHeight) {
+        0 -> 0.85f
+        2 -> 1.12f
+        else -> 1f
+    }
+    private val rowHeight get() = (if (settings.largeText) 50f else 44f) * density * heightScale
 
     private val bgColor = 0xFF0B100D.toInt()
     private val keyColor = 0xFF1A241F.toInt()
@@ -105,6 +114,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = paperColor
         textAlign = Paint.Align.CENTER
+        typeface = resources.getFont(R.font.inter_medium)
     }
     private val rect = RectF()
     private val shadowRect = RectF()
@@ -116,7 +126,19 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private val languageButtonRect = RectF()
     private val pasteButtonRect = RectF()
     private val voicePillRects = arrayOf(typeButtonRect, languageButtonRect, pasteButtonRect)
-    private val toolbarPillRect = RectF()
+    private val toolbarMicRect = RectF()
+    private val toolbarPasteRect = RectF()
+    private val toolbarLangRect = RectF()
+    private val toolbarSettingsRect = RectF()
+    private val toolbarHideRect = RectF()
+    private val previewRect = RectF()
+    private val altPopupRect = RectF()
+    private var altItems: List<Pair<String, RectF>> = emptyList()
+    private var altSelected = 0
+    private var altKey: Hit? = null
+    private var capsLock = false
+    private val longPressRunnable = Runnable { beginAlternates() }
+    private val longPressDelay = 340L
 
     private data class Hit(val key: Key, val bounds: RectF)
     private var hits = emptyList<Hit>()
@@ -157,6 +179,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     fun refreshLayout(language: String) {
         this.language = language
         mode = KeyboardMode.LETTERS
+        capsLock = false
         rebuildHits()
         requestLayout()
         invalidate()
@@ -202,12 +225,33 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         pasteButtonRect.set(w - sidePadding - pasteW, btnTop, w - sidePadding, btnBottom)
     }
 
+    private fun updateToolbarBounds() {
+        val top = 4 * density
+        val bottom = toolbarHeight - 4 * density
+        val btn = 38 * density
+        val btnGap = 4 * density
+        val hideRight = width - sidePadding
+        val hideLeft = hideRight - btn
+        toolbarHideRect.set(hideLeft, top, hideRight, bottom)
+        val settingsRight = hideLeft - btnGap
+        val settingsLeft = settingsRight - btn
+        toolbarSettingsRect.set(settingsLeft, top, settingsRight, bottom)
+        val langRight = settingsLeft - btnGap
+        val langLeft = langRight - btn
+        toolbarLangRect.set(langLeft, top, langRight, bottom)
+        val pasteRight = langLeft - btnGap
+        val pasteLeft = pasteRight - btn
+        toolbarPasteRect.set(pasteLeft, top, pasteRight, bottom)
+        toolbarMicRect.set(sidePadding, top, (pasteLeft - btnGap).coerceAtLeast(sidePadding + 1f), bottom)
+    }
+
     private fun rebuildHits() {
         val rows = KeyboardLayouts.rows(mode, language, settings.numberRow)
         val maxCols = rows.maxOf { it.size }
         val innerWidth = (width - sidePadding * 2).coerceAtLeast(1f)
         val letterUnitWidth = (innerWidth - gap * (maxCols - 1)) / maxCols
-        toolbarPillRect.set(sidePadding, 7 * density, width - sidePadding, toolbarHeight - 5 * density)
+        updateToolbarBounds()
+        cancelAlternates()
 
         var y = toolbarHeight + 2 * density
         val isLetterMode = mode == KeyboardMode.LETTERS || mode == KeyboardMode.SHIFT
@@ -259,57 +303,112 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
             return
         }
         drawToolbar(canvas)
-        val radius = 8.5f * density
+        val radius = keyRadius
         for (hit in hits) {
             val action = hit.key.action
             val special = action !in listOf(Key.Action.TEXT, Key.Action.SPACE)
-            val isShiftActive = action == Key.Action.SHIFT && mode == KeyboardMode.SHIFT
+            val isShiftOneShot = action == Key.Action.SHIFT && mode == KeyboardMode.SHIFT && !capsLock
+            val isCapsLock = action == Key.Action.SHIFT && capsLock
             val isEnter = action == Key.Action.ENTER
             val isPressed = hit === pressed
-            val isLimeFill = isPressed || isShiftActive
+            val isLimeFill = isPressed || isCapsLock
+            val pressedGrow = if (isPressed) 0.75f * density else 0f
 
             // Subtle bottom shadow lip for tactile depth
-            shadowRect.set(hit.bounds.left, hit.bounds.top + 1.5f * density, hit.bounds.right, hit.bounds.bottom + 1.5f * density)
-            canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
+            if (!isPressed) {
+                shadowRect.set(hit.bounds.left, hit.bounds.top + 1.5f * density, hit.bounds.right, hit.bounds.bottom + 1.5f * density)
+                canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
+            }
 
-            rect.set(hit.bounds)
+            rect.set(
+                hit.bounds.left - pressedGrow, hit.bounds.top - pressedGrow,
+                hit.bounds.right + pressedGrow, hit.bounds.bottom + pressedGrow,
+            )
             val fill = when {
                 isLimeFill -> accentPaint
-                isEnter -> accentDarkPaint
+                isEnter || isShiftOneShot -> accentDarkPaint
                 special -> specialPaint
                 else -> keyPaint
             }
             canvas.drawRoundRect(rect, radius, radius, fill)
 
             if (!isLimeFill) {
-                strokePaint.color = if (isEnter) 0xFF39502B.toInt() else hairlineColor
+                strokePaint.color = if (isEnter || isShiftOneShot) 0xFF39502B.toInt() else hairlineColor
                 canvas.drawRoundRect(rect, radius, radius, strokePaint)
             }
 
             val fg = when {
                 isLimeFill -> bgColor
-                isEnter || action == Key.Action.VOICE -> limeColor
+                isEnter || isShiftOneShot || action == Key.Action.VOICE -> limeColor
                 else -> paperColor
             }
-            drawKeyContent(canvas, hit, fg)
+            drawKeyContent(canvas, hit, fg, isLimeFill)
+        }
+        if (altKey != null) {
+            drawAlternates(canvas)
+        } else {
+            pressed?.let { drawKeyPreview(canvas, it) }
         }
     }
 
-    private fun drawKeyContent(canvas: Canvas, hit: Hit, color: Int) {
+    private fun drawKeyPreview(canvas: Canvas, hit: Hit) {
+        if (hit.key.action != Key.Action.TEXT) return
+        val label = if (mode == KeyboardMode.SHIFT && hit.key.action == Key.Action.TEXT) hit.key.label.uppercase() else hit.key.label
+        if (label.length > 2) return
+        textPaint.textSize = (if (settings.largeText) 22f else 19f) * density
+        val padX = 14 * density
+        val w = (textPaint.measureText(label) + padX * 2).coerceAtLeast(46 * density)
+        val h = 46 * density
+        val left = (hit.bounds.centerX() - w / 2).coerceIn(6 * density, (width - 6 * density - w).coerceAtLeast(6 * density))
+        val top = (hit.bounds.top - h - 9 * density).coerceAtLeast(2 * density)
+        previewRect.set(left, top, left + w, top + h)
+        canvas.drawRoundRect(previewRect, 13 * density, 13 * density, accentPaint)
+        val px = hit.bounds.centerX().coerceIn(left + 12 * density, left + w - 12 * density)
+        iconPath.reset()
+        iconPath.moveTo(px - 7 * density, previewRect.bottom - 0.5f)
+        iconPath.lineTo(px + 7 * density, previewRect.bottom - 0.5f)
+        iconPath.lineTo(px, previewRect.bottom + 8 * density)
+        iconPath.close()
+        canvas.drawPath(iconPath, accentPaint)
+        textPaint.color = bgColor
+        textPaint.textAlign = Paint.Align.CENTER
+        val baseline = previewRect.centerY() - (textPaint.ascent() + textPaint.descent()) / 2
+        canvas.drawText(label, previewRect.centerX(), baseline, textPaint)
+        textPaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawAlternates(canvas: Canvas) {
+        if (altItems.isEmpty()) return
+        canvas.drawRoundRect(altPopupRect, 16 * density, 16 * density, specialPaint)
+        strokePaint.color = 0xFF39463E.toInt()
+        canvas.drawRoundRect(altPopupRect, 16 * density, 16 * density, strokePaint)
+        textPaint.textSize = (if (settings.largeText) 21f else 19f) * density
+        textPaint.textAlign = Paint.Align.CENTER
+        altItems.forEachIndexed { index, (label, item) ->
+            val selected = index == altSelected
+            if (selected) canvas.drawRoundRect(item, 11 * density, 11 * density, accentPaint)
+            textPaint.color = if (selected) bgColor else paperColor
+            val baseline = item.centerY() - (textPaint.ascent() + textPaint.descent()) / 2
+            canvas.drawText(label, item.centerX(), baseline, textPaint)
+        }
+        textPaint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawKeyContent(canvas: Canvas, hit: Hit, color: Int, limeFill: Boolean) {
         val cx = hit.bounds.centerX()
         val cy = hit.bounds.centerY()
         when (hit.key.action) {
-            Key.Action.SHIFT -> drawShiftIcon(canvas, cx, cy, color, filled = mode == KeyboardMode.SHIFT)
+            Key.Action.SHIFT -> drawShiftIcon(canvas, cx, cy, color, filled = capsLock)
             Key.Action.BACKSPACE -> drawBackspaceIcon(canvas, cx, cy, color)
             Key.Action.ENTER -> drawEnterIcon(canvas, cx, cy, color)
             Key.Action.EMOJI -> drawEmojiIcon(canvas, cx, cy, color)
-            Key.Action.VOICE -> drawMicIcon(canvas, cx, cy, 8.5f * density, color)
+            Key.Action.VOICE -> drawVoiceGlyph(canvas, cx, cy, 9.5f * density, color)
             Key.Action.SPACE -> {
                 textPaint.color = if (hit === pressed) bgColor else mistColor
-                textPaint.textSize = 12 * density
+                textPaint.textSize = 13 * density
                 textPaint.textAlign = Paint.Align.CENTER
                 val baseline = cy - (textPaint.ascent() + textPaint.descent()) / 2
-                canvas.drawText("space", cx, baseline, textPaint)
+                canvas.drawText(language.substringBefore("-").uppercase(), cx, baseline, textPaint)
             }
             Key.Action.LANGUAGE -> {
                 textPaint.color = color
@@ -326,11 +425,25 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                 canvas.drawText(hit.key.label, cx, baseline, textPaint)
             }
             else -> {
-                val label = if (mode == KeyboardMode.SHIFT && hit.key.action == Key.Action.TEXT) {
+                val upper = mode == KeyboardMode.SHIFT
+                val label = if (upper && hit.key.action == Key.Action.TEXT) {
                     hit.key.label.uppercase()
                 } else hit.key.label
+                // Advertise the long-press alternate in the key corner.
+                if (hit.key.action == Key.Action.TEXT && mode != KeyboardMode.EMOJI) {
+                    val alternate = KeyboardLayouts.alternates(hit.key.label).firstOrNull()
+                    if (alternate != null) {
+                        textPaint.color = if (limeFill) bgColor else mistColor
+                        textPaint.textSize = 9 * density
+                        textPaint.textAlign = Paint.Align.RIGHT
+                        canvas.drawText(
+                            if (upper) alternate.uppercase() else alternate,
+                            hit.bounds.right - 6 * density, hit.bounds.top + 12 * density, textPaint,
+                        )
+                    }
+                }
                 textPaint.color = color
-                textPaint.textSize = (if (settings.largeText) 20f else 17.5f) * density
+                textPaint.textSize = (if (settings.largeText) 22f else 19.5f) * density
                 textPaint.textAlign = Paint.Align.CENTER
                 val baseline = cy - (textPaint.ascent() + textPaint.descent()) / 2
                 canvas.drawText(label, cx, baseline, textPaint)
@@ -339,7 +452,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     }
 
     private fun drawToolbar(canvas: Canvas) {
-        val pill = toolbarPillRect
+        val pill = toolbarMicRect
         val radius = pill.height() / 2f
         canvas.drawRoundRect(pill, radius, radius, if (dictating) accentPaint else keyPaint)
         if (!dictating) {
@@ -354,7 +467,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         }
         textPaint.textSize = 12.5f * density
         textPaint.textAlign = Paint.Align.CENTER
-        val maxTextWidth = (pill.width() - 56 * density).coerceAtLeast(40f)
+        val maxTextWidth = (pill.width() - 52 * density).coerceAtLeast(40f)
         val shown = ellipsize(label, textPaint, maxTextWidth)
         val textWidth = textPaint.measureText(shown)
         val micOffset = 10 * density
@@ -362,6 +475,49 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         drawMicIcon(canvas, contentCenterX - textWidth / 2f - micOffset, pill.centerY(), 6.5f * density, fg)
         textPaint.color = fg
         canvas.drawText(shown, contentCenterX, pill.centerY() - (textPaint.ascent() + textPaint.descent()) / 2, textPaint)
+
+        for (button in listOf(toolbarPasteRect, toolbarLangRect, toolbarSettingsRect, toolbarHideRect)) {
+            canvas.drawRoundRect(button, 12 * density, 12 * density, specialPaint)
+            strokePaint.color = hairlineColor
+            canvas.drawRoundRect(button, 12 * density, 12 * density, strokePaint)
+        }
+        drawPasteIcon(canvas, toolbarPasteRect.centerX(), toolbarPasteRect.centerY(), paperColor)
+
+        textPaint.color = paperColor
+        textPaint.textSize = 12.5f * density
+        textPaint.textAlign = Paint.Align.CENTER
+        val langBaseline = toolbarLangRect.centerY() - (textPaint.ascent() + textPaint.descent()) / 2
+        canvas.drawText(language.substringBefore("-").uppercase(), toolbarLangRect.centerX(), langBaseline, textPaint)
+
+        drawSlidersIcon(canvas, toolbarSettingsRect.centerX(), toolbarSettingsRect.centerY(), paperColor)
+        drawChevronDownIcon(canvas, toolbarHideRect.centerX(), toolbarHideRect.centerY(), paperColor)
+    }
+
+    private fun drawSlidersIcon(canvas: Canvas, cx: Float, cy: Float, color: Int) {
+        iconPaint.color = color
+        iconPaint.strokeWidth = 1.6f * density
+        val w = 7 * density
+        val h = 5 * density
+        val knobR = 2.1f * density
+        val rows = listOf(-h to -w * 0.3f, 0f to w * 0.35f, h to -w * 0.05f)
+        for ((dy, knobX) in rows) {
+            canvas.drawLine(cx - w, cy + dy, cx + w, cy + dy, iconPaint)
+            iconFillPaint.color = specialColor
+            canvas.drawCircle(cx + knobX, cy + dy, knobR, iconFillPaint)
+            canvas.drawCircle(cx + knobX, cy + dy, knobR, iconPaint)
+        }
+        iconPaint.strokeWidth = 1.75f * density
+    }
+
+    private fun drawChevronDownIcon(canvas: Canvas, cx: Float, cy: Float, color: Int) {
+        val w = 5.4f * density
+        val h = 3.4f * density
+        iconPath.reset()
+        iconPath.moveTo(cx - w, cy - h)
+        iconPath.lineTo(cx, cy + h)
+        iconPath.lineTo(cx + w, cy - h)
+        iconPaint.color = color
+        canvas.drawPath(iconPath, iconPaint)
     }
 
     private fun drawVoiceCanvas(canvas: Canvas) {
@@ -533,6 +689,24 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         canvas.drawArc(rect, 20f, 140f, false, iconPaint)
     }
 
+    // Waveform glyph for "open the voice canvas" so the mic glyph stays reserved for hold-to-dictate.
+    private fun drawVoiceGlyph(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
+        wavePaint.color = color
+        val bars = 5
+        val barWidth = size * 0.16f
+        val barGap = size * 0.15f
+        val totalWidth = bars * barWidth + (bars - 1) * barGap
+        val startX = cx - totalWidth / 2f + barWidth / 2f
+        for (i in 0 until bars) {
+            val t = i.toFloat() / (bars - 1)
+            val envelope = 0.35f + 0.65f * sin(t * PI).toFloat()
+            val half = size * 0.55f * envelope
+            val x = startX + i * (barWidth + barGap)
+            rect.set(x - barWidth / 2f, cy - half, x + barWidth / 2f, cy + half)
+            canvas.drawRoundRect(rect, barWidth / 2f, barWidth / 2f, wavePaint)
+        }
+    }
+
     private fun drawMicIcon(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
         val capsuleW = size * 0.62f
         val capsuleH = size * 1.15f
@@ -604,9 +778,29 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                     return true
                 }
                 if (event.y < toolbarHeight) {
-                    if (!dictating && !dictationProcessing) {
-                        micPressed = true
-                        listener?.onMicDown()
+                    when {
+                        inToolbarButton(toolbarHideRect, event.x, event.y) -> {
+                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            listener?.onHideKeyboard()
+                        }
+                        inToolbarButton(toolbarSettingsRect, event.x, event.y) -> {
+                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            listener?.onSettings()
+                        }
+                        inToolbarButton(toolbarLangRect, event.x, event.y) -> {
+                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            listener?.onLanguage()
+                        }
+                        inToolbarButton(toolbarPasteRect, event.x, event.y) -> {
+                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            listener?.onPaste()
+                        }
+                        else -> {
+                            if (!dictating && !dictationProcessing) {
+                                micPressed = true
+                                listener?.onMicDown()
+                            }
+                        }
                     }
                     invalidate()
                     return true
@@ -621,10 +815,24 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                     spaceStartX = event.x
                     spaceMoved = false
                 }
+                val pressedKey = pressed
+                if (pressedKey != null && pressedKey.key.action == Key.Action.TEXT &&
+                    KeyboardLayouts.alternates(pressedKey.key.label).isNotEmpty()
+                ) {
+                    handler.postDelayed(longPressRunnable, longPressDelay)
+                }
                 if (pressed != null && settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
+                if (altKey != null) {
+                    val index = altItems.indexOfFirst { (_, r) -> event.x >= r.left && event.x <= r.right }
+                    if (index >= 0 && index != altSelected) {
+                        altSelected = index
+                        invalidate()
+                    }
+                    return true
+                }
                 if (pressed?.key?.action == Key.Action.SPACE) {
                     val delta = event.x - spaceStartX
                     if (abs(delta) > 28 * density) {
@@ -645,6 +853,15 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                     invalidate()
                     return true
                 }
+                handler.removeCallbacks(longPressRunnable)
+                if (altKey != null) {
+                    val chosen = altItems.getOrNull(altSelected)?.first
+                    cancelAlternates()
+                    pressed = null
+                    if (chosen != null) listener?.onText(chosen)
+                    invalidate()
+                    return true
+                }
                 val hit = pressed
                 pressed = null
                 if (backspacing) {
@@ -658,6 +875,8 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL -> {
+                handler.removeCallbacks(longPressRunnable)
+                cancelAlternates()
                 pressed = null
                 backspacing = false
                 handler.removeCallbacks(repeat)
@@ -676,19 +895,64 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         return super.performClick()
     }
 
+    private fun inToolbarButton(button: RectF, x: Float, y: Float): Boolean =
+        y <= toolbarHeight && x >= button.left - 2 * density && x <= button.right + 2 * density
+
+    private fun cancelAlternates() {
+        altKey = null
+        altItems = emptyList()
+        altSelected = 0
+    }
+
+    private fun beginAlternates() {
+        val hit = pressed ?: return
+        if (hit.key.action != Key.Action.TEXT) return
+        val alts = KeyboardLayouts.alternates(hit.key.label)
+        if (alts.isEmpty()) return
+        val upper = mode == KeyboardMode.SHIFT || capsLock
+        val labels = alts.map { if (upper) it.uppercase() else it }
+        val itemW = 46 * density
+        val itemGap = 4 * density
+        val pad = 6 * density
+        val rowH = 48 * density
+        val totalW = labels.size * itemW + (labels.size - 1) * itemGap + pad * 2
+        val left = (hit.bounds.centerX() - totalW / 2).coerceIn(6 * density, (width - 6 * density - totalW).coerceAtLeast(6 * density))
+        val top = (hit.bounds.top - rowH - pad * 2 - 10 * density).coerceAtLeast(4 * density)
+        altPopupRect.set(left, top, left + totalW, top + rowH + pad * 2)
+        altItems = labels.mapIndexed { index, label ->
+            val itemLeft = altPopupRect.left + pad + index * (itemW + itemGap)
+            label to RectF(itemLeft, altPopupRect.top + pad, itemLeft + itemW, altPopupRect.bottom - pad)
+        }
+        altKey = hit
+        altSelected = 0
+        if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        invalidate()
+    }
+
     private fun activate(key: Key) {
         when (key.action) {
             Key.Action.TEXT -> {
-                val output = if (mode == KeyboardMode.SHIFT) key.output.uppercase() else key.output
+                val upper = mode == KeyboardMode.SHIFT || capsLock
+                val output = if (upper) key.output.uppercase() else key.output
                 listener?.onText(output)
-                if (mode == KeyboardMode.SHIFT) {
+                if (upper && !capsLock) {
                     mode = KeyboardMode.LETTERS
                     rebuildHits()
                     invalidate()
                 }
             }
             Key.Action.SHIFT -> {
-                mode = if (mode == KeyboardMode.SHIFT) KeyboardMode.LETTERS else KeyboardMode.SHIFT
+                when {
+                    capsLock -> {
+                        capsLock = false
+                        mode = KeyboardMode.LETTERS
+                    }
+                    mode == KeyboardMode.SHIFT -> {
+                        capsLock = true
+                        mode = KeyboardMode.SHIFT
+                    }
+                    else -> mode = KeyboardMode.SHIFT
+                }
                 rebuildHits()
                 invalidate()
             }
@@ -696,6 +960,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
             Key.Action.ENTER -> listener?.onEnter()
             Key.Action.SPACE -> listener?.onSpace()
             Key.Action.SYMBOLS -> {
+                capsLock = false
                 mode = when (key.label) {
                     "ABC" -> KeyboardMode.LETTERS
                     "#+=" -> KeyboardMode.SYMBOLS_2
@@ -707,6 +972,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                 invalidate()
             }
             Key.Action.EMOJI -> {
+                capsLock = false
                 mode = if (mode == KeyboardMode.EMOJI) KeyboardMode.LETTERS else KeyboardMode.EMOJI
                 rebuildHits()
                 requestLayout()

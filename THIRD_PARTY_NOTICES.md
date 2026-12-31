@@ -16,6 +16,20 @@ card for per-source attribution.
 Silero VAD is licensed under the MIT License.
 https://github.com/snakers4/silero-vad
 
+## Instrument Serif
+
+Instrument Serif is licensed under the SIL Open Font License 1.1.
+https://github.com/Instrument/instrument-serif
+
+See `third_party/instrument-serif/OFL.txt` for the full license text.
+
+## Inter
+
+Inter is licensed under the SIL Open Font License 1.1.
+https://github.com/rsms/inter
+
+See `third_party/inter/LICENSE.txt` for the full license text.
+
 ## AndroidX, Jetpack Compose, Kotlin, OkHttp
 
 These components retain their respective Apache-2.0 and MIT licenses.

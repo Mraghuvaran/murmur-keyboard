@@ -12,12 +12,14 @@ class KeyboardSettings(context: Context) {
     var numberRow by mutableStateOf(prefs.getBoolean("number_row", true)); private set
     var largeText by mutableStateOf(prefs.getBoolean("large_text", false)); private set
     var autoCapitalize by mutableStateOf(prefs.getBoolean("auto_capitalize", true)); private set
+    var keyboardHeight by mutableStateOf(prefs.getInt("keyboard_height", 1)); private set
     var languageCode by mutableStateOf(prefs.getString("language", "en") ?: "en"); private set
 
     fun updateHaptics(value: Boolean) { prefs.edit { putBoolean("haptics", value) }; haptics = value }
     fun updateNumberRow(value: Boolean) { prefs.edit { putBoolean("number_row", value) }; numberRow = value }
     fun updateLargeText(value: Boolean) { prefs.edit { putBoolean("large_text", value) }; largeText = value }
     fun updateAutoCapitalize(value: Boolean) { prefs.edit { putBoolean("auto_capitalize", value) }; autoCapitalize = value }
+    fun updateKeyboardHeight(value: Int) { prefs.edit { putInt("keyboard_height", value) }; keyboardHeight = value }
     fun updateLanguage(value: String) { prefs.edit { putString("language", value) }; languageCode = value }
 
     fun reload() {
@@ -25,6 +27,7 @@ class KeyboardSettings(context: Context) {
         numberRow = prefs.getBoolean("number_row", true)
         largeText = prefs.getBoolean("large_text", false)
         autoCapitalize = prefs.getBoolean("auto_capitalize", true)
+        keyboardHeight = prefs.getInt("keyboard_height", 1)
         languageCode = prefs.getString("language", "en") ?: "en"
     }
 }

@@ -38,4 +38,12 @@ class KeyboardLayoutsTest {
         assertTrue(rows.any { row -> row.any { it.label == "123" } })
         assertTrue(rows.last().any { it.action == Key.Action.SPACE })
     }
+
+    @Test
+    fun latinLettersOfferLongPressAlternates() {
+        assertEquals(listOf("3", "é", "è", "ë"), KeyboardLayouts.alternates("e"))
+        assertEquals(listOf("?"), KeyboardLayouts.alternates("m"))
+        assertTrue(KeyboardLayouts.alternates("space").isEmpty())
+        assertTrue(KeyboardLayouts.alternates("😀").isEmpty())
+    }
 }

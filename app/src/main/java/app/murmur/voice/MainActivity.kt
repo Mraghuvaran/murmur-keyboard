@@ -283,7 +283,7 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         VoiceHero()
         Spacer(Modifier.height(16.dp))
-        StatusCard(enabled, selected, micGranted) { permission.launch(Manifest.permission.RECORD_AUDIO) }
+        StatusCard(enabled, selected, micGranted)
         Spacer(Modifier.height(14.dp))
 
         Button(
@@ -291,6 +291,7 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 when {
                     !enabled -> context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
                     !selected -> (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+                    !micGranted -> permission.launch(Manifest.permission.RECORD_AUDIO)
                     else -> {
                         focus.requestFocus()
                         view.postDelayed({
@@ -312,14 +313,15 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
             val label = when {
                 !enabled -> "Enable Murmur"
                 !selected -> "Choose Murmur"
+                !micGranted -> "Allow microphone"
                 else -> "Try voice typing"
             }
             Icon(icon, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
+            Text(label, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
         }
 
-        if (enabled && selected) {
+        if (enabled && selected && micGranted) {
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = testText,
@@ -364,6 +366,33 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
             Preference("Larger keys", "Improve visibility and touch targets", vm.settings.largeText) { vm.settings.updateLargeText(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference("Auto-capitalize", "Capitalize the start of sentences", vm.settings.autoCapitalize) { vm.settings.updateAutoCapitalize(it) }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionLabel("Keyboard height")
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(0 to "Compact", 1 to "Default", 2 to "Tall").forEach { (value, label) ->
+                val selected = vm.settings.keyboardHeight == value
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selected) Lime else SurfaceHigh)
+                        .clickable { vm.settings.updateKeyboardHeight(value) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) Ink else Paper,
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -454,7 +483,7 @@ private fun VoiceHero() {
 }
 
 @Composable
-private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean, onAllowMic: () -> Unit) {
+private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean) {
     if (enabled && selected && micGranted) {
         Row(
             Modifier
@@ -512,7 +541,6 @@ private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean,
                             "${index + 1}",
                             style = MaterialTheme.typography.labelMedium,
                             color = Mist,
-                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -525,20 +553,6 @@ private fun StatusCard(enabled: Boolean, selected: Boolean, micGranted: Boolean,
             }
             if (index < steps.lastIndex) {
                 HorizontalDivider(color = Hairline, modifier = Modifier.padding(start = 38.dp))
-            }
-        }
-        if (enabled && !micGranted) {
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = onAllowMic,
-                modifier = Modifier.fillMaxWidth().height(42.dp),
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = LimeDark, contentColor = Lime),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-            ) {
-                Icon(Icons.Outlined.Mic, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(7.dp))
-                Text("Allow microphone", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

@@ -14,6 +14,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.core.view.WindowCompat
+import app.murmur.voice.MainActivity
 import app.murmur.voice.MurmurApp
 import app.murmur.voice.PermissionActivity
 import app.murmur.voice.asr.ModelRepository
@@ -148,6 +149,14 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
 
     override fun onToggleKeyboard() {
         if (keyboard.voiceFirst) keyboard.showKeyboard() else keyboard.showVoice()
+    }
+
+    override fun onHideKeyboard() {
+        requestHideSelf(0)
+    }
+
+    override fun onSettings() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     override fun onMicDown() {
