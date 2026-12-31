@@ -5,15 +5,19 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import app.murmur.voice.R
 import app.murmur.voice.data.KeyboardSettings
 import kotlin.math.PI
@@ -85,7 +89,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private val shadowColor = 0xFF060907.toInt()
     private val limeColor = 0xFFC8F57A.toInt()
     private val limeDarkColor = 0xFF27351E.toInt()
-    private val idleWaveColor = 0xFF394A3E.toInt()
+    private val idleWaveColor = 0xFF5E7A58.toInt()
     private val mistColor = 0xFF9CA99F.toInt()
     private val paperColor = 0xFFF3F5EE.toInt()
 
@@ -126,6 +130,8 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private val languageButtonRect = RectF()
     private val pasteButtonRect = RectF()
     private val voicePillRects = arrayOf(typeButtonRect, languageButtonRect, pasteButtonRect)
+    private var letterHints: Set<String> = emptySet()
+    private val touchHelper: ExploreByTouchHelper
     private val toolbarMicRect = RectF()
     private val toolbarPasteRect = RectF()
     private val toolbarLangRect = RectF()
@@ -156,10 +162,19 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         }
     }
 
+    /** Subtle highlight for the three letters the 36 KB model considers likely next. */
+    fun setLetterHints(hints: Set<String>) {
+        if (hints == letterHints) return
+        letterHints = hints
+        invalidate()
+    }
+
     init {
         isFocusable = true
         isClickable = true
-        contentDescription = "Murmur keyboard with dictation"
+        contentDescription = context.getString(R.string.kb_cd)
+        touchHelper = KeyboardTouchHelper()
+        ViewCompat.setAccessibilityDelegate(this, touchHelper)
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val navInset = maxOf(
                 insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
@@ -190,6 +205,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         updateVoiceBounds()
         requestLayout()
         invalidate()
+        notifyAccessibilityChanged()
     }
 
     fun showKeyboard() {
@@ -197,6 +213,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         rebuildHits()
         requestLayout()
         invalidate()
+        notifyAccessibilityChanged()
     }
 
     fun setDictation(preview: String, active: Boolean, processing: Boolean, level: Float = 0f) {
@@ -207,14 +224,18 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         invalidate()
     }
 
+    private fun notifyAccessibilityChanged() {
+        if (isAttachedToWindow) touchHelper.invalidateRoot()
+    }
+
     private fun updateVoiceBounds() {
         val w = width.toFloat().coerceAtLeast(1f)
         val panelTop = 6 * density
         val panelBottom = 136 * density
         panelRect.set(sidePadding, panelTop, w - sidePadding, panelBottom)
 
-        val btnTop = 144 * density
-        val btnBottom = 182 * density
+        val btnTop = 140 * density
+        val btnBottom = 188 * density
         val pillGap = 8 * density
         val typeW = (92 * density).coerceAtMost(w * 0.28f)
         val langW = (58 * density).coerceAtMost(w * 0.19f)
@@ -274,12 +295,13 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                 Hit(key, RectF(x, y, x + keyWidth, y + height)).also { x += keyWidth + gap }
             }.also { y += height + gap }
         }
+        notifyAccessibilityChanged()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         if (voiceFirst) {
-            setMeasuredDimension(width, (188 * density + bottomPadding).roundToInt())
+            setMeasuredDimension(width, (196 * density + bottomPadding).roundToInt())
             return
         }
         val rows = KeyboardLayouts.rows(mode, language, settings.numberRow)
@@ -293,6 +315,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         super.onSizeChanged(w, h, oldw, oldh)
         updateVoiceBounds()
         rebuildHits()
+        notifyAccessibilityChanged()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -340,6 +363,14 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                 isLimeFill -> bgColor
                 isEnter || isShiftOneShot || action == Key.Action.VOICE -> limeColor
                 else -> paperColor
+            }
+            if (action == Key.Action.TEXT && hit.key.label.length == 1 && hit.key.label in letterHints) {
+                canvas.drawCircle(
+                    hit.bounds.left + 9 * density,
+                    hit.bounds.top + 9 * density,
+                    2.2f * density,
+                    if (isLimeFill) accentDarkPaint else accentPaint,
+                )
             }
             drawKeyContent(canvas, hit, fg, isLimeFill)
         }
@@ -460,9 +491,9 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         }
         val fg = if (dictating) bgColor else limeColor
         val label = when {
-            dictationProcessing -> "Transcribing…"
-            dictating -> dictationPreview.ifBlank { "Listening…" }
-            else -> "Hold for dictation"
+            dictationProcessing -> context.getString(R.string.kb_transcribing)
+            dictating -> dictationPreview.ifBlank { context.getString(R.string.kb_listening) }
+            else -> context.getString(R.string.kb_hold_for_dictation)
         }
         textPaint.textSize = 12.5f * density
         textPaint.textAlign = Paint.Align.CENTER
@@ -537,12 +568,12 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.color = limeColor
         canvas.drawText(
-            if (dictationProcessing) "FINISHING" else if (dictating) "LISTENING" else "SPEAK NATURALLY",
+            if (dictationProcessing) "FINISHING" else if (dictating) "LISTENING" else context.getString(R.string.kb_speak_naturally),
             dotX + 9 * density, statusY, textPaint,
         )
         textPaint.textAlign = Paint.Align.RIGHT
         textPaint.color = mistColor
-        canvas.drawText("ON-DEVICE", panelRect.right - 18 * density, statusY, textPaint)
+        canvas.drawText(context.getString(R.string.kb_on_device), panelRect.right - 18 * density, statusY, textPaint)
 
         // Symmetric-envelope waveform matching the hero visual language
         val centerY = panelRect.top + 64 * density
@@ -570,7 +601,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         textPaint.textSize = (if (settings.largeText) 16.5f else 14.5f) * density
         textPaint.color = if (dictationPreview.isNotBlank() || dictating) paperColor else mistColor
         val preview = dictationPreview.ifBlank {
-            if (dictationProcessing) "Turning your voice into text…" else "Hold anywhere here to talk"
+            if (dictationProcessing) context.getString(R.string.kb_turning_voice) else context.getString(R.string.kb_hold_anywhere)
         }
         val shown = ellipsize(preview, textPaint, panelRect.width() - 36 * density)
         canvas.drawText(shown, panelRect.left + 18 * density, panelRect.bottom - 18 * density, textPaint)
@@ -587,7 +618,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         textPaint.textSize = 12.5f * density
         textPaint.color = paperColor
 
-        drawIconLabelPill(canvas, typeButtonRect, "Type", 16 * density, 7 * density) { ix, iy ->
+        drawIconLabelPill(canvas, typeButtonRect, context.getString(R.string.kb_pill_type), 16 * density, 7 * density) { ix, iy ->
             drawKeyboardIcon(canvas, ix, iy, paperColor)
         }
 
@@ -595,7 +626,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         val langTextBase = langCy - (textPaint.ascent() + textPaint.descent()) / 2
         canvas.drawText(language.substringBefore("-").uppercase(), languageButtonRect.centerX(), langTextBase, textPaint)
 
-        drawIconLabelPill(canvas, pasteButtonRect, "Paste", 12 * density, 7 * density) { ix, iy ->
+        drawIconLabelPill(canvas, pasteButtonRect, context.getString(R.string.kb_pill_paste), 12 * density, 7 * density) { ix, iy ->
             drawPasteIcon(canvas, ix, iy, paperColor)
         }
     }
@@ -985,5 +1016,142 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
             Key.Action.VOICE -> listener?.onToggleKeyboard()
             Key.Action.SETTINGS -> Unit
         }
+    }
+
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean =
+        touchHelper.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        invalidate()
+    }
+
+    /** Virtual accessibility nodes so TalkBack / switch access can operate every drawn key. */
+    private inner class KeyboardTouchHelper : ExploreByTouchHelper(this@MurmurKeyboardView) {
+        override fun getVirtualViewAt(x: Float, y: Float): Int {
+            if (voiceFirst) {
+                return when {
+                    typeButtonRect.contains(x, y) -> VOICE_TYPE
+                    languageButtonRect.contains(x, y) -> VOICE_LANG
+                    pasteButtonRect.contains(x, y) -> VOICE_PASTE
+                    y <= 140 * density -> VOICE_PANEL
+                    else -> INVALID_ID
+                }
+            }
+            if (y < toolbarHeight) {
+                return when {
+                    inToolbarButton(toolbarHideRect, x, y) -> TOOLBAR_HIDE
+                    inToolbarButton(toolbarSettingsRect, x, y) -> TOOLBAR_SETTINGS
+                    inToolbarButton(toolbarLangRect, x, y) -> TOOLBAR_LANG
+                    inToolbarButton(toolbarPasteRect, x, y) -> TOOLBAR_PASTE
+                    x >= sidePadding -> TOOLBAR_MIC
+                    else -> INVALID_ID
+                }
+            }
+            val index = hits.indexOfFirst { it.bounds.contains(x, y) }
+            return if (index >= 0) index else INVALID_ID
+        }
+
+        override fun getVisibleVirtualViews(virtualViewIds: MutableList<Int>) {
+            if (voiceFirst) {
+                virtualViewIds.add(VOICE_PANEL)
+                virtualViewIds.add(VOICE_TYPE)
+                virtualViewIds.add(VOICE_LANG)
+                virtualViewIds.add(VOICE_PASTE)
+            } else {
+                for (i in hits.indices) virtualViewIds.add(i)
+                virtualViewIds.add(TOOLBAR_MIC)
+                virtualViewIds.add(TOOLBAR_PASTE)
+                virtualViewIds.add(TOOLBAR_LANG)
+                virtualViewIds.add(TOOLBAR_SETTINGS)
+                virtualViewIds.add(TOOLBAR_HIDE)
+            }
+        }
+
+        override fun onPopulateNodeForVirtualView(virtualViewId: Int, node: AccessibilityNodeInfoCompat) {
+            val (description, rect) = describeNode(virtualViewId)
+            node.className = "android.widget.Button"
+            node.contentDescription = description
+            node.isFocusable = true
+            node.isClickable = true
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+            val bounds = Rect(
+                rect.left.roundToInt(), rect.top.roundToInt(),
+                rect.right.roundToInt(), rect.bottom.roundToInt(),
+            )
+            if (bounds.right <= bounds.left) bounds.right = bounds.left + 1
+            if (bounds.bottom <= bounds.top) bounds.bottom = bounds.top + 1
+            node.setBoundsInParent(bounds)
+        }
+
+        override fun onPerformActionForVirtualView(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
+            if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
+            return clickNode(virtualViewId)
+        }
+    }
+
+    private fun keyDescription(key: Key): String = when (key.action) {
+        Key.Action.TEXT -> if (mode == KeyboardMode.SHIFT || capsLock) key.label.uppercase() else key.label
+        Key.Action.SPACE -> context.getString(R.string.kb_key_space)
+        Key.Action.BACKSPACE -> context.getString(R.string.kb_key_backspace)
+        Key.Action.ENTER -> context.getString(R.string.kb_key_enter)
+        Key.Action.SHIFT -> context.getString(R.string.kb_key_shift)
+        Key.Action.SYMBOLS -> key.label
+        Key.Action.EMOJI -> context.getString(R.string.kb_key_emoji)
+        Key.Action.LANGUAGE -> context.getString(R.string.kb_key_language)
+        Key.Action.VOICE -> context.getString(R.string.kb_key_voice_canvas)
+        Key.Action.PASTE -> context.getString(R.string.kb_key_paste)
+        else -> key.label
+    }
+
+    private fun describeNode(id: Int): Pair<String, RectF> = when (id) {
+        VOICE_PANEL -> context.getString(R.string.kb_key_dictate) to RectF(0f, 0f, width.toFloat(), 140 * density)
+        VOICE_TYPE -> context.getString(R.string.kb_key_type) to typeButtonRect
+        VOICE_LANG -> context.getString(R.string.kb_key_language) to languageButtonRect
+        VOICE_PASTE -> context.getString(R.string.kb_key_paste) to pasteButtonRect
+        TOOLBAR_MIC -> context.getString(R.string.kb_key_dictate) to RectF(toolbarMicRect.left, 0f, toolbarMicRect.right, toolbarHeight)
+        TOOLBAR_PASTE -> context.getString(R.string.kb_key_paste) to RectF(toolbarPasteRect.left, 0f, toolbarPasteRect.right, toolbarHeight)
+        TOOLBAR_LANG -> context.getString(R.string.kb_key_language) to RectF(toolbarLangRect.left, 0f, toolbarLangRect.right, toolbarHeight)
+        TOOLBAR_SETTINGS -> context.getString(R.string.kb_key_settings) to RectF(toolbarSettingsRect.left, 0f, toolbarSettingsRect.right, toolbarHeight)
+        TOOLBAR_HIDE -> context.getString(R.string.kb_key_hide) to RectF(toolbarHideRect.left, 0f, toolbarHideRect.right, toolbarHeight)
+        else -> {
+            val hit = hits.getOrNull(id)
+            if (hit != null) keyDescription(hit.key) to hit.bounds
+            else context.getString(R.string.kb_cd) to RectF(0f, 0f, 1f, 1f)
+        }
+    }
+
+    private fun clickNode(id: Int): Boolean {
+        when (id) {
+            VOICE_PANEL, TOOLBAR_MIC -> { performClick(); return true }
+            VOICE_TYPE -> { listener?.onToggleKeyboard(); return true }
+            VOICE_LANG, TOOLBAR_LANG -> { listener?.onLanguage(); return true }
+            VOICE_PASTE, TOOLBAR_PASTE -> { listener?.onPaste(); return true }
+            TOOLBAR_SETTINGS -> { listener?.onSettings(); return true }
+            TOOLBAR_HIDE -> { listener?.onHideKeyboard(); return true }
+        }
+        val hit = hits.getOrNull(id) ?: return false
+        val key = hit.key
+        when (key.action) {
+            Key.Action.SPACE -> listener?.onSpace()
+            Key.Action.BACKSPACE -> listener?.onBackspace()
+            Key.Action.ENTER -> listener?.onEnter()
+            else -> activate(key)
+        }
+        if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        notifyAccessibilityChanged()
+        return true
+    }
+
+    companion object {
+        private const val VOICE_PANEL = 20000
+        private const val VOICE_TYPE = 20001
+        private const val VOICE_LANG = 20002
+        private const val VOICE_PASTE = 20003
+        private const val TOOLBAR_MIC = 10000
+        private const val TOOLBAR_PASTE = 10001
+        private const val TOOLBAR_LANG = 10002
+        private const val TOOLBAR_SETTINGS = 10003
+        private const val TOOLBAR_HIDE = 10004
     }
 }

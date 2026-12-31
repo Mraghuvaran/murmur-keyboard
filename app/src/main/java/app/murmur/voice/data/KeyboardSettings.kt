@@ -15,6 +15,8 @@ class KeyboardSettings(context: Context) {
     var keyboardHeight by mutableStateOf(prefs.getInt("keyboard_height", 1)); private set
     var typedPreferred by mutableStateOf(prefs.getBoolean("typed_preferred", false)); private set
     var autocorrect by mutableStateOf(prefs.getBoolean("autocorrect", true)); private set
+    var suggestions by mutableStateOf(prefs.getBoolean("suggestions", true)); private set
+    var userWords: Set<String> by mutableStateOf(prefs.getStringSet("user_words", emptySet()) ?: emptySet()); private set
     var languageCode by mutableStateOf(prefs.getString("language", "en") ?: "en"); private set
 
     fun updateHaptics(value: Boolean) { prefs.edit { putBoolean("haptics", value) }; haptics = value }
@@ -24,6 +26,14 @@ class KeyboardSettings(context: Context) {
     fun updateKeyboardHeight(value: Int) { prefs.edit { putInt("keyboard_height", value) }; keyboardHeight = value }
     fun updateTypedPreferred(value: Boolean) { prefs.edit { putBoolean("typed_preferred", value) }; typedPreferred = value }
     fun updateAutocorrect(value: Boolean) { prefs.edit { putBoolean("autocorrect", value) }; autocorrect = value }
+    fun updateSuggestions(value: Boolean) { prefs.edit { putBoolean("suggestions", value) }; suggestions = value }
+    fun addUserWord(word: String) {
+        val lower = word.lowercase()
+        if (lower.length < 2) return
+        val next = userWords + lower
+        prefs.edit { putStringSet("user_words", next) }
+        userWords = next
+    }
     fun updateLanguage(value: String) { prefs.edit { putString("language", value) }; languageCode = value }
 
     fun reload() {
@@ -34,6 +44,8 @@ class KeyboardSettings(context: Context) {
         keyboardHeight = prefs.getInt("keyboard_height", 1)
         typedPreferred = prefs.getBoolean("typed_preferred", false)
         autocorrect = prefs.getBoolean("autocorrect", true)
+        suggestions = prefs.getBoolean("suggestions", true)
+        userWords = prefs.getStringSet("user_words", emptySet()) ?: emptySet()
         languageCode = prefs.getString("language", "en") ?: "en"
     }
 }

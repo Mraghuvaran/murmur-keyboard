@@ -14,7 +14,153 @@ import kotlin.math.ln
  */
 class AutocorrectEngine(modelBytes: ByteArray, wordsText: String) {
     private val lm = MakesSenseLm.parse(modelBytes)
-    private val words: Set<String> = wordsText.split(Regex("\\s+")).filter { it.isNotEmpty() }.toHashSet()
+    private val words: MutableSet<String> = wordsText.split(Regex("\\s+")).filter { it.isNotEmpty() }.toHashSet()
+    private var sortedCache: List<String>? = null
+
+    /** Adds a word the user insisted on (e.g. undid a correction) so it is never "fixed" again. */
+    fun addUserWord(word: String) {
+        val lower = word.lowercase()
+        if (lower.length < 2 || lower[0] !in 'a'..'z' || !lower.all { it in "abcdefghijklmnopqrstuvwxyz'" }) return
+        if (words.add(lower)) sortedCache = null
+    }
+
+    private fun sortedWords(): List<String> {
+        sortedCache?.let { return it }
+        val sorted = words.sorted()
+        sortedCache = sorted
+        return sorted
+    }
+
+    /**
+     * Suffix that completes the word in progress toward the most likely listed word
+     * (`rows.typed_window` window, listed-word rollout, `choose_completion` with the
+     * keyboard's tuned rules, restricted to pure word characters). Null for silence.
+     */
+    fun completeWord(context: String): String? {
+        val before = context.trimEnd()
+        if (before.isEmpty() || (context.endsWith(" ") && before.last() in ".?!")) return null
+        val word = wordInProgress(context)
+        if (word.length < 2 || word in words) return null
+        val listed = listedCompletions(word) ?: return null
+        if (listed.isEmpty()) return null
+        var best: String? = null
+        var bestValue = 0.0
+        for (step in rollout(context, word, listed)) {
+            if (step.text.isEmpty() || !step.text.all { it in "abcdefghijklmnopqrstuvwxyz'" }) continue
+            val value = step.chance * (step.text.length - 1) - (1.0 - step.chance) * DEFAULT_PENALTY
+            if (value > bestValue) {
+                best = step.text
+                bestValue = value
+            }
+        }
+        return best?.takeIf { it.length <= MAX_ANSWER }
+    }
+
+    /** The three most likely next letters for the current context, for subtle key hints. */
+    fun topNextLetters(context: String): List<String> {
+        val ids = lm.encode(typedWindow(context, CONTEXT - 1))
+        if (ids.isEmpty()) return emptyList()
+        val logp = lm.nextLogProbs(ids)
+        return (MakesSenseLm.ID_A..MakesSenseLm.ID_Z)
+            .sortedByDescending { logp[it] }
+            .take(3)
+            .map { MakesSenseLm.tokenText(it) }
+    }
+
+    private data class Step(val text: String, val chance: Double, val endsWord: Boolean)
+
+    private fun probsOf(ids: IntArray): FloatArray {
+        val logp = lm.nextLogProbs(ids)
+        return FloatArray(logp.size) { exp(logp[it].toDouble()).toFloat() }
+    }
+
+    private fun onlyListed(probs: FloatArray, word: String, listed: List<String>): FloatArray {
+        val keep = BooleanArray(probs.size)
+        if (word in listed) {
+            for (id in probs.indices) if (!MakesSenseLm.isInWordToken(id)) keep[id] = true
+        }
+        for (w in listed) {
+            if (w.length > word.length && w.startsWith(word)) {
+                val next = w[word.length]
+                val id = SYMBOL_ID_FOR_CHAR[next] ?: continue
+                keep[id] = true
+            }
+        }
+        var sum = 0f
+        val kept = FloatArray(probs.size)
+        for (i in probs.indices) if (keep[i]) {
+            kept[i] = probs[i]
+            sum += probs[i]
+        }
+        if (sum > 0f) for (i in kept.indices) kept[i] /= sum
+        return kept
+    }
+
+    private fun rollout(context: String, wordInProgress: String, listedWords: List<String>): List<Step> {
+        var word = wordInProgress
+        var listed: List<String>? = listedWords
+        val ids = lm.encode(typedWindow(context, CONTEXT - 1 - MAX_ANSWER))
+        val out = ArrayList<Int>()
+        val chances = ArrayList<Double>().apply { add(1.0) }
+        var finalToken = MakesSenseLm.ID_EOS
+        for (step in 0..MAX_ANSWER) {
+            var probs = probsOf(ids + out.toIntArray())
+            listed?.let { probs = onlyListed(probs, word, it) }
+            var token = 0
+            var bestProbability = -1f
+            for (i in probs.indices) if (probs[i] > bestProbability) {
+                bestProbability = probs[i]
+                token = i
+            }
+            if (token == MakesSenseLm.ID_EOS || token in STOP_IDS || out.size == MAX_ANSWER) {
+                finalToken = token
+                break
+            }
+            chances.add(chances.last() * probs[token])
+            out.add(token)
+            if (listed != null && MakesSenseLm.isInWordToken(token)) {
+                word += MakesSenseLm.tokenText(token)
+            } else {
+                listed = null
+            }
+        }
+        val steps = ArrayList<Step>(out.size)
+        for (k in out.indices) {
+            val text = buildString { for (i in 0..k) append(MakesSenseLm.tokenText(out[i])) }
+            val followId = if (k + 1 < out.size) out[k + 1] else finalToken
+            val follow = MakesSenseLm.tokenText(followId)
+            val last = text.lastOrNull()
+            val next = follow.firstOrNull()
+            val endsWord = last == null || last !in IN_WORD || next == null || next !in IN_WORD
+            steps.add(Step(text, chances[k + 1], endsWord))
+        }
+        return steps
+    }
+
+    private fun listedCompletions(prefix: String): List<String>? {
+        val sorted = sortedWords()
+        var start = 0
+        var end = sorted.size
+        while (start < end) {
+            val mid = (start + end) ushr 1
+            if (sorted[mid] < prefix) start = mid + 1 else end = mid
+        }
+        var index = start
+        val result = ArrayList<String>()
+        while (index < sorted.size && sorted[index].startsWith(prefix)) {
+            result.add(sorted[index])
+            if (result.size > MAX_LISTED) return null
+            index++
+        }
+        return result
+    }
+
+    private fun wordInProgress(context: String): String {
+        val text = clean(context)
+        var start = text.length
+        while (start > 0 && text[start - 1] in IN_WORD) start--
+        return text.substring(start).trimStart('\'').lowercase()
+    }
 
     fun fix(context: String): String? {
         val trimmed = context.trimEnd(' ')
@@ -103,6 +249,16 @@ class AutocorrectEngine(modelBytes: ByteArray, wordsText: String) {
         private const val MAX_WORD = 24
         private const val WINDOW_FULL = CONTEXT - 2 - MAX_WORD
         private const val WINDOW_KEPT = 23
+        private const val MAX_ANSWER = 16
+        private const val MAX_LISTED = 32
+        private const val DEFAULT_PENALTY = 2.0
+        private const val IN_WORD = "abcdefghijklmnopqrstuvwxyz'"
+        private val STOP_IDS = setOf(0, 1, 3, 4, 5, 6, 7, 8, MakesSenseLm.ID_ZERO)
+        private val SYMBOL_ID_FOR_CHAR: Map<Char, Int> = buildMap {
+            for ((index, symbol) in MakesSenseLm.SYMBOLS.withIndex()) {
+                if (symbol.length == 1) put(symbol[0], index)
+            }
+        }
 
         private const val SLIP_RATE = 0.01f
         private const val FAR_ODDS = 0.03f

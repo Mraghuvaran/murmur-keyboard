@@ -2,6 +2,16 @@
 
 All notable changes to Murmur Keyboard are documented in this file.
 
+## [1.0.3] - 2026-12-31
+
+### Highlights
+- **Smart typing from the 36 KB model:** inline ghost word-completion toward the listed word list (accept with space, keep typing to replace), next-letter key hints (three subtle lime dots from the model), and **backspace-undo autocorrect** — pressing backspace right after a correction restores what you typed and adds it to a personal dictionary so it is never "fixed" again. Toggle: Setup → *Word suggestions* / *Autocorrect*.
+- **Accessibility:** the canvas keyboard now exposes TalkBack / switch-access virtual nodes for every key, toolbar button, and voice-canvas control; voice-canvas pills raised to 48 dp, language actions to 48 dp; idle waveform contrast raised to ≥3:1; the setup hero collapses while the keyboard is open so the functional voice panel is the single waveform on screen.
+- **Languages & About rework:** single-column content-driven pack rows (no fixed heights or character-count layout jumps) with an Installed/Available filter, storage usage line, download error **Retry**, a **protected bundled pack** (no accidental Remove), and the Support/UPI card moved off Setup into a new **About** tab with app version, GitHub source link, privacy card, and full credits.
+- **Localization groundwork & RTL:** every user-facing string now lives in `res/values/strings.xml` (ready for translation), and `android:supportsRtl` is enabled for right-to-left locales.
+- **Brand:** new Instrument Serif wordmark launcher icon, refreshed `store/icon-512.png` and `store/feature-graphic-1024x500.png`.
+- **Release automation:** a tag-triggered GitHub workflow (`.github/workflows/release.yml`) runs unit tests, lint, and all builds, then publishes the release artifacts with checksums.
+
 ## [1.0.2] - 2026-12-31
 
 ### Highlights

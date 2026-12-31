@@ -2,4 +2,128 @@
     <string name="app_name">Murmur Keyboard</string>
     <string name="ime_label">Murmur Keyboard</string>
     <string name="tagline">Private speech, every language.</string>
+
+    <!-- Navigation -->
+    <string name="nav_setup">Setup</string>
+    <string name="nav_languages">Languages</string>
+    <string name="nav_about">About</string>
+
+    <!-- Setup -->
+    <string name="setup_wordmark">murmur</string>
+    <string name="setup_tagline">A keyboard that starts with your voice.</string>
+    <string name="offline_badge">OFFLINE</string>
+    <string name="hero_title">Say it.\nSee it.</string>
+    <string name="hero_body">Hold the voice panel while you speak. Release to insert naturally formatted text.</string>
+    <string name="status_ready_title">Ready to dictate</string>
+    <string name="status_ready_body">Enabled, selected, and microphone allowed</string>
+    <string name="step_enable_pending">Enable Murmur in Android settings</string>
+    <string name="step_enable_done">Murmur is enabled</string>
+    <string name="step_choose_pending">Choose Murmur as your keyboard</string>
+    <string name="step_choose_done">Murmur is your keyboard</string>
+    <string name="step_mic_pending">Allow microphone for voice typing</string>
+    <string name="step_mic_done">Microphone access allowed</string>
+    <string name="cta_enable">Enable Murmur</string>
+    <string name="cta_choose">Choose Murmur</string>
+    <string name="cta_allow_mic">Allow microphone</string>
+    <string name="cta_try">Try voice typing</string>
+    <string name="test_field_placeholder">Tap here, then hold to speak</string>
+    <string name="test_field_clear">Clear text</string>
+    <string name="section_make_it_yours">Make it yours</string>
+    <string name="pref_haptics_title">Haptic feedback</string>
+    <string name="pref_haptics_body">Subtle confirmation for every key</string>
+    <string name="pref_number_title">Number row</string>
+    <string name="pref_number_body">Keep digits within easy reach</string>
+    <string name="pref_large_title">Larger keys</string>
+    <string name="pref_large_body">Improve visibility and touch targets</string>
+    <string name="pref_autocap_title">Auto-capitalize</string>
+    <string name="pref_autocap_body">Capitalize the start of sentences</string>
+    <string name="pref_autocorrect_title">Autocorrect</string>
+    <string name="pref_autocorrect_body">Fix likely typos when you press space (English)</string>
+    <string name="pref_suggestions_title">Word suggestions</string>
+    <string name="pref_suggestions_body">Ghost-complete words and hint likely next keys (English)</string>
+    <string name="section_keyboard_height">Keyboard height</string>
+    <string name="height_compact">Compact</string>
+    <string name="height_default">Default</string>
+    <string name="height_tall">Tall</string>
+    <string name="languages_card_title">Languages</string>
+    <string name="languages_card_body">English, Russian, and Ukrainian are bundled. Add more voices for offline dictation.</string>
+
+    <!-- Privacy & support -->
+    <string name="privacy_title">Private by design</string>
+    <string name="privacy_body">Speech recognition runs on your device. No account, ads, analytics, or cloud transcription. Your words never become someone else\'s data.</string>
+    <string name="privacy_badge">Free and open source · GPL-3.0</string>
+    <string name="support_title">Support Murmur</string>
+    <string name="support_body">If it helps you, optional donations are welcome via UPI. No features are locked.</string>
+    <string name="support_copy">Copy</string>
+    <string name="support_copied">Copied</string>
+    <string name="support_copy_cd">Copy UPI ID</string>
+    <string name="support_donate">Donate via UPI</string>
+    <string name="toast_upi_copied">UPI ID copied</string>
+    <string name="toast_no_upi">No UPI app found. UPI ID copied instead.</string>
+
+    <!-- Languages -->
+    <string name="languages_title">Languages</string>
+    <string name="languages_subtitle">One download per voice. Once installed, dictation works completely offline.</string>
+    <string name="languages_search_placeholder">Find a language</string>
+    <string name="languages_search_clear">Clear search</string>
+    <string name="languages_count">%1$d installed · %2$d packs</string>
+    <string name="languages_storage">%1$s used</string>
+    <string name="languages_filter_all">All</string>
+    <string name="languages_filter_installed">Installed</string>
+    <string name="languages_filter_available">Available</string>
+    <string name="languages_section_installed">Installed</string>
+    <string name="languages_section_available">Available</string>
+    <string name="languages_section_languages">Languages</string>
+    <string name="languages_match_one">1 match</string>
+    <string name="languages_match_many">%1$d matches</string>
+    <string name="languages_empty_title">No matches</string>
+    <string name="languages_empty_body">No offline language pack matches \"%1$s\". Try another name.</string>
+    <string name="pack_bundled">Bundled · %1$s</string>
+    <string name="pack_ready">Ready · %1$s</string>
+    <string name="pack_downloading">Downloading · %1$d%%</string>
+    <string name="pack_included">Included</string>
+    <string name="action_get">Get</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="dialog_remove_title">Remove language pack?</string>
+    <string name="dialog_remove_body">%1$s will no longer be available for dictation until you download it again.</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_subtitle">Murmur Keyboard · private, offline voice and typing.</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_source_title">Source code</string>
+    <string name="about_source_body">Murmur is GPL-3.0-or-later software. Read, audit, or build it yourself on GitHub.</string>
+    <string name="about_source_action">Open on GitHub</string>
+    <string name="about_licenses_title">Credits &amp; licenses</string>
+    <string name="about_licenses_body">TinyASR (GPL-3.0+) · Silero VAD (MIT) · Instrument Serif &amp; Inter (OFL-1.1) · makes-sense keyboard-36kb (Apache-2.0) · AndroidX, Compose, Kotlin, OkHttp (Apache-2.0 / MIT). Full notices ship with the source in THIRD_PARTY_NOTICES.md.</string>
+
+    <!-- Service toasts -->
+    <string name="toast_install_language">Install another language in Murmur settings</string>
+
+    <!-- Keyboard canvas -->
+    <string name="kb_cd">Murmur keyboard with dictation</string>
+    <string name="kb_hold_for_dictation">Hold for dictation</string>
+    <string name="kb_transcribing">Transcribing…</string>
+    <string name="kb_listening">Listening…</string>
+    <string name="kb_speak_naturally">SPEAK NATURALLY</string>
+    <string name="kb_on_device">ON-DEVICE</string>
+    <string name="kb_hold_anywhere">Hold anywhere here to talk</string>
+    <string name="kb_turning_voice">Turning your voice into text…</string>
+    <string name="kb_pill_type">Type</string>
+    <string name="kb_pill_paste">Paste</string>
+    <string name="kb_key_space">Space</string>
+    <string name="kb_key_backspace">Backspace</string>
+    <string name="kb_key_enter">Enter</string>
+    <string name="kb_key_shift">Shift</string>
+    <string name="kb_key_symbols">Symbols</string>
+    <string name="kb_key_emoji">Emoji</string>
+    <string name="kb_key_language">Switch language</string>
+    <string name="kb_key_voice_canvas">Open voice keyboard</string>
+    <string name="kb_key_dictate">Hold to dictate</string>
+    <string name="kb_key_paste">Paste</string>
+    <string name="kb_key_settings">Settings</string>
+    <string name="kb_key_hide">Hide keyboard</string>
+    <string name="kb_key_type">Open typing keyboard</string>
 </resources>

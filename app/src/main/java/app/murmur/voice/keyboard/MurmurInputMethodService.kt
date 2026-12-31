@@ -11,12 +11,14 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.core.view.WindowCompat
 import app.murmur.voice.MainActivity
 import app.murmur.voice.MurmurApp
 import app.murmur.voice.PermissionActivity
+import app.murmur.voice.R
 import app.murmur.voice.asr.ModelRepository
 import app.murmur.voice.asr.Recorder
 import app.murmur.voice.asr.TinyAsrBridge
@@ -43,7 +45,9 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         try {
             val model = assets.open("autocorrect/student.bin").use { it.readBytes() }
             val words = assets.open("autocorrect/words.txt").use { it.readBytes().decodeToString() }
-            AutocorrectEngine(model, words)
+            AutocorrectEngine(model, words).also { engine ->
+                settings.userWords.forEach { engine.addUserWord(it) }
+            }
         } catch (_: Exception) {
             null
         }
@@ -56,6 +60,8 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     private var transcript = TranscriptState()
     private var recordingFile: File? = null
     private var lastHaptic = 0L
+    private var pendingSuffix = ""
+    private var lastCorrection: Triple<String, String, Long>? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -89,12 +95,17 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         settings.reload()
+        pendingSuffix = ""
+        lastCorrection = null
         ensureLanguage()
         refreshKeyboardLanguage()
         if (settings.typedPreferred) keyboard.showKeyboard() else keyboard.showVoice()
+        keyboard.setLetterHints(emptySet())
     }
 
     override fun onFinishInput() {
+        pendingSuffix = ""
+        lastCorrection = null
         cancelDictation()
         super.onFinishInput()
     }
@@ -107,22 +118,55 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
 
     override fun onText(text: String) {
         val connection = currentInputConnection ?: return
+        if (pendingSuffix.isNotEmpty()) currentInputConnection?.setComposingText("", 1)
+        pendingSuffix = ""
+        lastCorrection = null
         if (text.length == 1 && text[0] in ".!?,;:") applyAutocorrect()
         val before = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
         val capitalized = if (settings.autoCapitalize && (before.isEmpty() || before.last() in ".!?\n")) {
             text.uppercase()
         } else text
         connection.commitText(capitalized, 1)
+        updateHints(connection)
+        maybeSuggest(capitalized, connection)
     }
 
     override fun onBackspace() {
+        if (pendingSuffix.isNotEmpty()) {
+            currentInputConnection?.setComposingText("", 1)
+            pendingSuffix = ""
+            return
+        }
         val connection = currentInputConnection ?: return
+        val correction = lastCorrection
+        if (correction != null && SystemClock.uptimeMillis() - correction.third < 12_000) {
+            val before = connection.getTextBeforeCursor(correction.second.length, 0)?.toString()
+            if (before == correction.second) {
+                connection.deleteSurroundingText(correction.second.length, 0)
+                connection.commitText(correction.first, 1)
+                val lowered = correction.first.lowercase()
+                autoCorrect?.addUserWord(lowered)
+                settings.addUserWord(lowered)
+                lastCorrection = null
+                updateHints(connection)
+                return
+            }
+            // Deleting the space right after a correction keeps the undo window open.
+            if (connection.getTextBeforeCursor(1, 0)?.toString() == " ") {
+                connection.deleteSurroundingText(1, 0)
+                updateHints(connection)
+                return
+            }
+        }
+        lastCorrection = null
         val selected = connection.getSelectedText(0)
         if (!selected.isNullOrEmpty()) connection.commitText("", 1)
         else connection.deleteSurroundingText(1, 0)
+        updateHints(connection)
     }
 
     override fun onEnter() {
+        cancelSuggestion()
         applyAutocorrect()
         val connection = currentInputConnection ?: return
         val action = currentInputEditorInfo.imeOptions and EditorInfo.IME_MASK_ACTION
@@ -132,8 +176,47 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onSpace() {
+        acceptSuggestion()
         applyAutocorrect()
         currentInputConnection?.commitText(" ", 1)
+        updateHints(currentInputConnection)
+    }
+
+    private fun suggestionsEnabled(): Boolean =
+        settings.suggestions && settings.languageCode.substringBefore("-") == "en"
+
+    private fun cancelSuggestion() {
+        if (pendingSuffix.isEmpty()) return
+        currentInputConnection?.setComposingText("", 1)
+        pendingSuffix = ""
+    }
+
+    private fun acceptSuggestion() {
+        if (pendingSuffix.isEmpty()) return
+        val suffix = pendingSuffix
+        pendingSuffix = ""
+        currentInputConnection?.commitText(suffix, 1)
+    }
+
+    /** Show the model's completion suffix as composing text after the typed word. */
+    private fun maybeSuggest(typed: String, connection: InputConnection) {
+        if (!suggestionsEnabled() || typed.length != 1) return
+        if (typed[0].lowercaseChar() !in 'a'..'z') return
+        val context = connection.getTextBeforeCursor(200, 0)?.toString() ?: return
+        val suffix = autoCorrect?.completeWord(context) ?: return
+        if (suffix.isEmpty()) return
+        connection.setComposingText(suffix, 1)
+        pendingSuffix = suffix
+    }
+
+    private fun updateHints(connection: InputConnection?) {
+        if (!settings.suggestions || settings.languageCode.substringBefore("-") != "en") {
+            keyboard.setLetterHints(emptySet())
+            return
+        }
+        val context = connection?.getTextBeforeCursor(120, 0)?.toString()
+        val hints = if (context == null) emptySet() else autoCorrect?.topNextLetters(context)?.toSet() ?: emptySet()
+        keyboard.setLetterHints(hints)
     }
 
     private fun autocorrectEnabled(): Boolean =
@@ -153,6 +236,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         if (corrected == typed) return
         connection.deleteSurroundingText(typed.length, 0)
         connection.commitText(corrected, 1)
+        lastCorrection = Triple(typed, corrected, SystemClock.uptimeMillis())
     }
 
     override fun onShift() = Unit
@@ -160,9 +244,10 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     override fun onEmoji() = Unit
 
     override fun onLanguage() {
+        cancelSuggestion()
         val options = installedLanguages()
         if (options.size < 2) {
-            Toast.makeText(this, "Install another language in Murmur settings", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_install_language), Toast.LENGTH_SHORT).show()
             return
         }
         val index = options.indexOf(settings.languageCode)
@@ -171,6 +256,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onPaste() {
+        cancelSuggestion()
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.primaryClip?.getItemAt(0)?.text?.let { currentInputConnection?.commitText(it, 1) }
     }
@@ -180,6 +266,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onToggleKeyboard() {
+        cancelSuggestion()
         val switchingToTyped = keyboard.voiceFirst
         if (switchingToTyped) keyboard.showKeyboard() else keyboard.showVoice()
         settings.updateTypedPreferred(switchingToTyped)

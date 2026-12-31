@@ -76,21 +76,50 @@ class MakesSenseLm private constructor(
             (prompt + tail).copyOfRange(prompt.size + tail.size - context, prompt.size + tail.size)
         }
         val start = full.size - tail.size
-        if (start <= 0) return -100f // no context to condition on; never plausible in practice
-        val keys = Array(layers) { Array(full.size) { FloatArray(width) } }
-        val values = Array(layers) { Array(full.size) { FloatArray(width) } }
+        if (start <= 0) return -100f
+        val logits = forwardLogits(full)
+        var total = 0f
+        val predictedAt = start - 1
+        for (i in tail.indices) {
+            val positionLogits = logits[predictedAt + i]
+            var max = -1e30f
+            for (v in positionLogits) if (v > max) max = v
+            var sum = 0f
+            for (v in positionLogits) sum += exp(v - max)
+            total += positionLogits[tail[i]] - (max + ln(sum))
+        }
+        return total
+    }
+
+    /** Log-probabilities of the symbol following [prompt] (last [context] symbols). */
+    fun nextLogProbs(prompt: IntArray): FloatArray {
+        val full = if (prompt.size <= context) prompt else prompt.copyOfRange(prompt.size - context, prompt.size)
+        val logits = forwardLogits(full).last()
+        var max = -1e30f
+        for (v in logits) if (v > max) max = v
+        var sum = 0f
+        for (v in logits) sum += exp(v - max)
+        val logSum = max + ln(sum)
+        return FloatArray(vocab) { logits[it] - logSum }
+    }
+
+    /** Raw logits for every position of [full] (the last [context] tokens). */
+    private fun forwardLogits(full: IntArray): Array<FloatArray> {
+        val tokens = if (full.size <= context) full else full.copyOfRange(full.size - context, full.size)
         val symbolsTable = symbols!!
         val stackLayers = stack!!
         val normFinal = finalNorm!!
-        var total = 0f
+        val positions = tokens.size
+        val keys = Array(layers) { Array(positions) { FloatArray(width) } }
+        val values = Array(layers) { Array(positions) { FloatArray(width) } }
+        val out = Array(positions) { FloatArray(vocab) }
         val x = FloatArray(width)
         val h = FloatArray(width)
         val mixed = FloatArray(width)
         val gate = FloatArray(hidden)
-        val up = FloatArray(hidden)
 
-        for (pos in full.indices) {
-            val token = full[pos]
+        for (pos in tokens.indices) {
+            val token = tokens[pos]
             val row = symbolsTable.values
             for (i in 0 until width) x[i] = row[token * width + i]
 
@@ -105,7 +134,6 @@ class MakesSenseLm private constructor(
                 keys[l][pos] = k
                 values[l][pos] = v
 
-                // Attention: each head mixes earlier positions by query/key similarity.
                 val scores = FloatArray(pos + 1)
                 for (head in 0 until heads) {
                     val from = head * headSize
@@ -135,31 +163,18 @@ class MakesSenseLm private constructor(
                 val o = matmul(layer.o, mixed, width, width)
                 for (i in 0 until width) x[i] += o[i]
 
-                // MLP: gate * up -> SiLU -> down, residual add.
                 rmsNorm(layer.mlpNorm, x, h)
                 val g = matmul(layer.gate, h, width, hidden)
                 val u = matmul(layer.up, h, width, hidden)
-                for (i in 0 until hidden) {
-                    gate[i] = silu(g[i]) * u[i]
-                }
+                for (i in 0 until hidden) gate[i] = silu(g[i]) * u[i]
                 val down = matmul(layer.down, gate, hidden, width)
                 for (i in 0 until width) x[i] += down[i]
             }
 
-            val predictedAt = start - 1
-            if (pos in predictedAt until (predictedAt + tail.size)) {
-                rmsNorm(normFinal, x, h)
-                val logits = matmul(symbolsTable, h, width, vocab)
-                var max = -1e30f
-                for (v in logits) if (v > max) max = v
-                var sum = 0f
-                for (v in logits) sum += exp(v - max)
-                val logSum = max + ln(sum)
-                val target = tail[pos - predictedAt]
-                total += logits[target] - logSum
-            }
+            rmsNorm(normFinal, x, h)
+            out[pos] = matmul(symbolsTable, h, width, vocab)
         }
-        return total
+        return out
     }
 
     private fun rmsNorm(gain: Table, x: FloatArray, out: FloatArray) {
@@ -202,6 +217,12 @@ class MakesSenseLm private constructor(
 
     companion object {
         const val SYMBOL_COUNT = 43
+        const val ID_EOS = 2
+        const val ID_UNK = 8
+        const val ID_APOSTROPHE = 10
+        const val ID_ZERO = 16
+        const val ID_A = 17
+        const val ID_Z = 42
 
         val SYMBOLS: List<String> = listOf(
             "<pad>", "<s>", "</s>", "<c>", "<f>", "<g>", "<n>", "<h>", "<unk>",
@@ -213,6 +234,10 @@ class MakesSenseLm private constructor(
                 if (symbol.length == 1) put(symbol[0], index)
             }
         }
+
+        fun isLetterToken(id: Int): Boolean = id in ID_A..ID_Z
+        fun isInWordToken(id: Int): Boolean = isLetterToken(id) || id == ID_APOSTROPHE
+        fun tokenText(id: Int): String = SYMBOLS.getOrNull(id)?.takeIf { it.length == 1 } ?: ""
 
         fun parse(packed: ByteArray): MakesSenseLm {
             require(packed.size > 16 && String(packed, 0, 4, Charsets.US_ASCII) == "MKS1") { "not an MKS1 model" }
