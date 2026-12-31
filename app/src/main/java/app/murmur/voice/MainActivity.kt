@@ -1,14 +1,19 @@
 package app.murmur.voice
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,6 +26,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +51,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
@@ -59,6 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -85,7 +94,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -377,6 +388,8 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
         PrivacyCard()
+        Spacer(Modifier.height(16.dp))
+        SupportCard()
         Spacer(Modifier.height(28.dp))
     }
 }
@@ -560,6 +573,123 @@ private fun PrivacyCard() {
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
             Text("Free and open source · GPL-3.0", color = Lime, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+private const val DONATION_UPI_ID = "raghuvaranchowdary1@ybl"
+
+@Composable
+private fun SupportCard() {
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+
+    fun copyUpi(showToast: Boolean = true) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Murmur UPI ID", DONATION_UPI_ID))
+        copied = true
+        if (showToast) Toast.makeText(context, "UPI ID copied", Toast.LENGTH_SHORT).show()
+    }
+
+    fun openUpi() {
+        val uri = Uri.parse("upi://pay?pa=$DONATION_UPI_ID&pn=Murmur%20Keyboard&cu=INR")
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+            copyUpi(showToast = false)
+            Toast.makeText(context, "No UPI app found. UPI ID copied instead.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Surface)
+            .border(1.dp, Hairline, RoundedCornerShape(22.dp))
+            .padding(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(LimeDark),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.FavoriteBorder, null, tint = Lime, modifier = Modifier.size(18.dp))
+            }
+            Text("Support Murmur", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
+        }
+        Text(
+            "If it helps you, optional donations are welcome via UPI. No features are locked — thank you for using Murmur.",
+            Modifier.padding(top = 10.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Mist,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(SurfaceHigh)
+                .border(1.dp, Hairline, RoundedCornerShape(14.dp))
+                .clickable(onClick = ::copyUpi)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                DONATION_UPI_ID,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                color = Paper,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                contentDescription = "Copy UPI ID",
+                tint = Lime,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = ::copyUpi,
+                modifier = Modifier.weight(1f).height(42.dp),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, Hairline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = SurfaceHigh,
+                    contentColor = Paper,
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            ) {
+                Icon(
+                    if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                    null,
+                    tint = Lime,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(if (copied) "Copied" else "Copy UPI", style = MaterialTheme.typography.labelLarge)
+            }
+            Button(
+                onClick = ::openUpi,
+                modifier = Modifier.weight(1f).height(42.dp),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = LimeDark, contentColor = Lime),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            ) {
+                Icon(Icons.Outlined.FavoriteBorder, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Donate", style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

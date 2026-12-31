@@ -79,6 +79,10 @@ Release preparation documents:
 - [Contributing](CONTRIBUTING.md)
 - [Security reporting](SECURITY.md)
 
+## Support
+
+Murmur is free and open source. If it helps you, optional donations are welcome via UPI: `raghuvaranchowdary1@ybl`.
+
 ## Licenses and attribution
 
 Murmur is distributed under GPL-3.0-or-later. TinyASR and its quantized models are
