@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108" role="img" aria-label="Murmur Keyboard logo">
+  <rect width="108" height="108" rx="24" fill="#0B100D" />
+  <g stroke="#C8F57A" stroke-width="5.2" stroke-linecap="round">
+    <line x1="27" y1="49" x2="27" y2="59" />
+    <line x1="36" y1="43" x2="36" y2="65" />
+    <line x1="45" y1="37" x2="45" y2="71" />
+    <line x1="54" y1="31" x2="54" y2="77" />
+    <line x1="63" y1="37" x2="63" y2="71" />
+    <line x1="72" y1="43" x2="72" y2="65" />
+    <line x1="81" y1="49" x2="81" y2="59" />
+  </g>
+</svg>

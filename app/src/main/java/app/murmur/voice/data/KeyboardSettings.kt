@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 
 class KeyboardSettings(context: Context) {
     private val prefs = context.getSharedPreferences("keyboard_settings", Context.MODE_PRIVATE)
@@ -13,11 +14,11 @@ class KeyboardSettings(context: Context) {
     var autoCapitalize by mutableStateOf(prefs.getBoolean("auto_capitalize", true)); private set
     var languageCode by mutableStateOf(prefs.getString("language", "en") ?: "en"); private set
 
-    fun updateHaptics(value: Boolean) { prefs.edit().putBoolean("haptics", value).apply(); haptics = value }
-    fun updateNumberRow(value: Boolean) { prefs.edit().putBoolean("number_row", value).apply(); numberRow = value }
-    fun updateLargeText(value: Boolean) { prefs.edit().putBoolean("large_text", value).apply(); largeText = value }
-    fun updateAutoCapitalize(value: Boolean) { prefs.edit().putBoolean("auto_capitalize", value).apply(); autoCapitalize = value }
-    fun updateLanguage(value: String) { prefs.edit().putString("language", value).apply(); languageCode = value }
+    fun updateHaptics(value: Boolean) { prefs.edit { putBoolean("haptics", value) }; haptics = value }
+    fun updateNumberRow(value: Boolean) { prefs.edit { putBoolean("number_row", value) }; numberRow = value }
+    fun updateLargeText(value: Boolean) { prefs.edit { putBoolean("large_text", value) }; largeText = value }
+    fun updateAutoCapitalize(value: Boolean) { prefs.edit { putBoolean("auto_capitalize", value) }; autoCapitalize = value }
+    fun updateLanguage(value: String) { prefs.edit { putString("language", value) }; languageCode = value }
 
     fun reload() {
         haptics = prefs.getBoolean("haptics", true)

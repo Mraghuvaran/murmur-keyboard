@@ -1,6 +1,12 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#C8F57A"
-        android:pathData="M30,54h6l4,-17 7,34 7,-42 7,49 7,-34 4,10h6v6h-8l-6,-15 -7,37 -7,-46 -7,42 -6,-18h-4z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 7 symmetric rounded-capsule soundwave bars centered in the 66dp safe zone -->
+    <path
+        android:strokeColor="#C8F57A"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:pathData="M31.5,50 L31.5,58 M39,45.5 L39,62.5 M46.5,41 L46.5,67 M54,36.5 L54,71.5 M61.5,41 L61.5,67 M69,45.5 L69,62.5 M76.5,50 L76.5,58" />
 </vector>

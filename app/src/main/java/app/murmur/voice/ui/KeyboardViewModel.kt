@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class KeyboardViewModel(
-    private val context: Context,
     val settings: KeyboardSettings,
     private val models: ModelRepository,
 ) : ViewModel() {
@@ -26,9 +25,9 @@ class KeyboardViewModel(
     fun download(pack: ModelPack) { viewModelScope.launch { models.download(pack) } }
     fun delete(pack: ModelPack) { viewModelScope.launch { models.delete(pack) } }
 
-    class Factory(private val context: Context, private val container: AppContainer) : ViewModelProvider.Factory {
+    class Factory(@Suppress("UNUSED_PARAMETER") context: Context, private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            KeyboardViewModel(context, container.settingsKeyboard, container.models) as T
+            KeyboardViewModel(container.settingsKeyboard, container.models) as T
     }
 }

@@ -2,8 +2,9 @@
 
 ## Required for Google Play
 
-- [ ] `icon-512.png` — 512 × 512 PNG, no alpha, exported from the launcher icon.
-- [ ] `feature-graphic-1024x500.png` — 1024 × 500, no alpha, readable at small size.
+- [x] `icon-512.png` — 512 × 512 PNG, no alpha, exported from the launcher icon.
+- [x] `feature-graphic-1024x500.png` — 1024 × 500, no alpha, readable at small size.
+- [x] `logo.svg` — scalable vector source matching the adaptive launcher icon.
 - [ ] At least two phone screenshots, each 1080 × 1920 or another accepted 9:16 size.
 - [ ] Privacy-policy URL.
 - [ ] Support email.
