@@ -16,10 +16,10 @@ class NativeEngineTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val models = (context.applicationContext as MurmurApp).container.models
         models.initialize()
-        val handle = models.load("en-ru-uk")
+        val handle = models.load("en")
         assertTrue(handle != 0L)
-        assertEquals(10, TinyAsrBridge.nativeVersion())
-        val session = TinyAsrBridge.nativeNewSession(handle, "en", 1)
+        assertEquals(11, TinyAsrBridge.nativeVersion())
+        val session = TinyAsrBridge.nativeNewSession(handle, "en-US", 1)
         assertTrue(session != 0L)
         try {
             TinyAsrBridge.nativePush(session, FloatArray(16_000))
@@ -37,9 +37,9 @@ class NativeEngineTest {
         val models = (context.applicationContext as MurmurApp).container.models
         models.initialize()
         // Pinned like a dictation does: a pinned handle must survive release() until the pin is dropped.
-        val handle = models.acquire("en-ru-uk")
+        val handle = models.acquire("en")
         assertTrue(handle != 0L)
-        val session = TinyAsrBridge.nativeNewSession(handle, "en", 1)
+        val session = TinyAsrBridge.nativeNewSession(handle, "en-US", 1)
         assertTrue(session != 0L)
         try {
             TinyAsrBridge.nativePush(session, FloatArray(1_600))

@@ -1,3 +1,3 @@
-caff5bbc3cbaf1cc7484f1af8fefe414e479ad69932566f182c29cd35dbe0119  app/src/main/cpp/tinyasr/arm64-v8a/libtinyasr.a
-deb47533513ff10f585eb28289afa7045a4721662ab08835b9e297390ee984a4  app/src/main/cpp/tinyasr/armeabi-v7a/libtinyasr.a
-d74c92a8c55b41d875ce51245b4a0a84d5c9af4dfc45a8644370133557b3fe7f  app/src/main/cpp/tinyasr/x86_64/libtinyasr.a
+3984dc27a30d416a3cdb687ce189917083b69be5fa7ae0954bb76dd08041fc9f  app/src/main/cpp/tinyasr/arm64-v8a/libtinyasr.a
+9bad2a30fb2e7644a20e712ee7bd0e27cd6697dfd9d181e53da21124014c0cdf  app/src/main/cpp/tinyasr/armeabi-v7a/libtinyasr.a
+90e53f0a077ffd6b3ce412a899dc836b5373877bcccee441c4aadc22937d7219  app/src/main/cpp/tinyasr/x86_64/libtinyasr.a

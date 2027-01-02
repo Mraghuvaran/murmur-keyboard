@@ -3,6 +3,8 @@ package app.murmur.voice.asr
 import android.content.Context
 import app.murmur.voice.Diagnostics
 import app.murmur.voice.data.ModelPack
+import app.murmur.voice.data.ResolvedModel
+import app.murmur.voice.data.resolveModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,7 +132,7 @@ class ModelRepository(private val context: Context) {
         if (initialized) return@withLock
         withContext(Dispatchers.IO) {
             _packs.value = Json.decodeFromString(context.assets.open("models.json").bufferedReader().readText())
-            unpackAsset("en-ru-uk.tzf.gz", "en-ru-uk.tzf")
+            unpackAsset("en.tzf.gz", "en.tzf")
             unpackAsset("silero_vad.onnx.gz", "silero_vad.onnx")
             unpackAsset("tinypar.tpar.gz", "tinypar.tpar")
             refreshInstalled()
@@ -145,6 +147,9 @@ class ModelRepository(private val context: Context) {
     suspend fun refreshInstalled() = withContext(Dispatchers.IO) {
         _installed.value = _packs.value.filter { modelFile(it.id).isFile }.map { it.id }.toSet()
     }
+
+    /** Resolves [language] to an installed pack and its exact engine language code (see [resolveModel]). */
+    fun resolve(language: String): ResolvedModel? = resolveModel(language, _packs.value, _installed.value)
 
     /**
      * Loads [id] on demand and keeps it as the cached model. Does not pin it: a later [load]/[delete]/

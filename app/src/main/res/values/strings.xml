@@ -31,10 +31,15 @@
     <string name="section_make_it_yours">Make it yours</string>
     <string name="pref_haptics_title">Haptic feedback</string>
     <string name="pref_haptics_body">Subtle confirmation for every key</string>
+    <string name="pref_vibration_title">Vibration strength</string>
+    <string name="pref_vibration_body">Scales your phone\'s touch-vibration setting</string>
     <string name="pref_sounds_title">Key sounds</string>
     <string name="pref_sounds_body">Soft click on every key</string>
+    <string name="pref_sound_volume_title">Sound volume</string>
+    <string name="pref_sound_volume_body">Scales your phone\'s media volume</string>
     <string name="pref_rainbow_title">Rainbow taps</string>
     <string name="pref_rainbow_body">Colourful glow under every tap</string>
+    <string name="pref_percent_value">%1$d%%</string>
     <string name="pref_number_title">Number row</string>
     <string name="pref_number_body">Keep digits within easy reach</string>
     <string name="pref_large_title">Larger keys</string>
@@ -46,11 +51,43 @@
     <string name="pref_suggestions_title">Word suggestions</string>
     <string name="pref_suggestions_body">Ghost-complete words and hint likely next keys (English)</string>
     <string name="section_keyboard_height">Keyboard height</string>
+
+    <!-- Floating bubble -->
+    <string name="bubble_section">Floating bubble</string>
+    <string name="bubble_toggle_title">Floating Murmur bubble</string>
+    <string name="bubble_toggle_body">Tap or hold a small floating icon to dictate anywhere</string>
+    <string name="bubble_mode_title">When you stop talking</string>
+    <string name="bubble_mode_ask">Choose</string>
+    <string name="bubble_mode_insert">Insert text</string>
+    <string name="bubble_mode_clipboard">Copy only</string>
+    <string name="bubble_mode_ask_body">Show Insert / Copy to clipboard each time</string>
+    <string name="bubble_mode_insert_body">Type the transcript straight into the focused field</string>
+    <string name="bubble_mode_clipboard_body">Quietly copy the transcript to the clipboard</string>
+    <string name="bubble_ask_title">Insert your dictation?</string>
+    <string name="bubble_ask_body">Choose where the text goes. It stays private on this device either way.</string>
+    <string name="bubble_ask_clipboard">Copy to clipboard</string>
+    <string name="bubble_ask_cancel">Discard</string>
+    <string name="bubble_ask_send">Insert text</string>
+    <string name="bubble_start">Show bubble</string>
+    <string name="bubble_stop">Hide bubble</string>
+    <string name="bubble_permission_needed">Allow Murmur to draw over other apps to show the bubble</string>
+    <string name="bubble_a11y_prompt">For hands-free insertion into any field, turn on Murmur overlay typing in Accessibility. Without it the transcript is copied to the clipboard.</string>
+    <string name="bubble_a11y_action">Open accessibility settings</string>
+    <string name="bubble_a11y_ready">Overlay typing is on</string>
+    <string name="bubble_label">Murmur bubble</string>
+    <string name="bubble_channel_name">Floating bubble</string>
+    <string name="bubble_channel_desc">Keeps the Murmur dictation bubble visible</string>
+    <string name="bubble_notification_title">Murmur bubble is on</string>
+    <string name="bubble_notification_text">Tap or hold the bubble to dictate anywhere</string>
+    <string name="bubble_notification_hide">Hide</string>
+    <string name="bubble_copied">Copied to clipboard — paste with a long press</string>
+    <string name="overlay_a11y_label">Murmur overlay typing</string>
+    <string name="overlay_a11y_description">Lets the floating Murmur bubble type your dictation into the field you are using. Murmur only inserts text when you stop the bubble.</string>
     <string name="height_compact">Compact</string>
     <string name="height_default">Default</string>
     <string name="height_tall">Tall</string>
     <string name="languages_card_title">Languages</string>
-    <string name="languages_card_body">English, Russian, and Ukrainian are bundled. Add more voices for offline dictation.</string>
+    <string name="languages_card_body">English is bundled with the new TinyASR v11 model. Add Russian, Ukrainian, and more for offline dictation.</string>
 
     <!-- Privacy & support -->
     <string name="privacy_title">Private by design</string>
@@ -101,7 +138,7 @@
     <string name="about_source_body">Murmur is GPL-3.0-or-later software. Read, audit, or build it yourself on GitHub.</string>
     <string name="about_source_action">Open on GitHub</string>
     <string name="about_licenses_title">Credits &amp; licenses</string>
-    <string name="about_licenses_body">TinyASR (GPL-3.0+) · Silero VAD (MIT) · Instrument Serif &amp; Inter (OFL-1.1) · makes-sense keyboard-36kb (Apache-2.0) · AndroidX, Compose, Kotlin, OkHttp (Apache-2.0 / MIT). Full notices ship with the source in THIRD_PARTY_NOTICES.md.</string>
+    <string name="about_licenses_body">TinyASR (Apache-2.0) · Silero VAD (MIT) · Instrument Serif &amp; Inter (OFL-1.1) · makes-sense keyboard-36kb (Apache-2.0) · AndroidX, Compose, Kotlin, OkHttp (Apache-2.0 / MIT). Full notices ship with the source in THIRD_PARTY_NOTICES.md.</string>
 
     <!-- Diagnostics -->
     <string name="about_diag_title">Diagnostics</string>

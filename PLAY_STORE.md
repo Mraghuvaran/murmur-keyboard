@@ -28,13 +28,16 @@ recognition preview. Switch to Type whenever you prefer a full QWERTY keyboard
 with numbers, symbols, emoji, cursor movement, and language switching.
 
 **Multilingual and offline**
-English, Russian, and Ukrainian are bundled in one pack. Add any of the 37
-additional downloadable model packs; 38 packs in total cover 81 language entries
-across 76 distinct languages and variants. Once installed, dictation works
+English is bundled with the new TinyASR v11 English model (punctuation and
+capitalization built in, ~25% lower error rates). Add any of the 38 additional
+downloadable model packs — including Russian and Ukrainian in the en-ru-uk
+pack; 39 packs in total cover 82 language entries across 77 distinct languages
+and variants. Once installed, dictation works
 without a network connection.
 
 **Built around you**
-- Haptic feedback, optional number row, larger keys, and auto-capitalization.
+- Haptic feedback with vibration strength, key sounds with volume control,
+  rainbow taps, optional number row, larger keys, and auto-capitalization.
 - Removable language packs and no account required.
 - Clear microphone permission request; typed mode works without the microphone.
 - Free software licensed under GPL-3.0-or-later.

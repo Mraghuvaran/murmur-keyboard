@@ -15,7 +15,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.HapticFeedbackConstants
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import android.view.MotionEvent
 import android.view.View
@@ -150,13 +149,15 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private var altSelected = 0
     private var altKey: Hit? = null
     private var capsLock = false
+    private var autoCapsExpected = false
+    private var autoCapsSuppressed = false
     private val longPressRunnable = Runnable { beginAlternates() }
     private val longPressDelay = 340L
     private var voiceKeyHeld = false
     private val voiceHoldRunnable = Runnable {
         if (pressed?.key?.action == Key.Action.VOICE) {
             voiceKeyHeld = true
-            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            hapticTick(longPress = true)
             listener?.onToggleKeyboard()
         }
     }
@@ -171,6 +172,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private var pressHue = 0f
     private var pressStart = 0L
     private var soundPlayer: KeySoundPlayer? = null
+    private var haptics: KeyHaptics? = null
     private var micPressed = false
     private var spaceStartX = 0f
     private var spaceMoved = false
@@ -180,7 +182,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         override fun run() {
             if (!backspacing) return
             listener?.onBackspace()
-            playClick(1.06f, 0.34f)
+            playClick(1.06f, 0.6f)
             handler.postDelayed(this, 45)
         }
     }
@@ -197,6 +199,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         isClickable = true
         contentDescription = context.getString(R.string.kb_cd)
         soundPlayer = runCatching { KeySoundPlayer(context) }.getOrNull()
+        haptics = runCatching { KeyHaptics(context) }.getOrNull()
         touchHelper = KeyboardTouchHelper()
         ViewCompat.setAccessibilityDelegate(this, touchHelper)
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
@@ -219,10 +222,34 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         this.language = language
         mode = KeyboardMode.LETTERS
         capsLock = false
+        autoCapsExpected = false
+        autoCapsSuppressed = false
         rebuildHits()
         requestLayout()
         invalidate()
     }
+
+    /**
+     * Called by the IME service whenever the cursor context changes: [expected] is true at the
+     * start of a field/sentence. Auto-shift highlights the Shift key and uppercases the next letter;
+     * tapping Shift while auto-shift is active suppresses it so the next letter stays lowercase.
+     */
+    fun setAutoCaps(expected: Boolean) {
+        val previous = autoCapsExpected
+        autoCapsExpected = expected
+        if (!expected) autoCapsSuppressed = false
+        if (previous != expected) {
+            invalidate()
+            notifyAccessibilityChanged()
+        }
+    }
+
+    private fun autoCapsActive(): Boolean =
+        settings.autoCapitalize && autoCapsExpected && !autoCapsSuppressed && mode == KeyboardMode.LETTERS && !capsLock
+
+    /** Uppercase is in effect for the next letter: caps lock, explicit Shift, or automatic sentence Shift. */
+    private fun uppercaseVisual(): Boolean =
+        mode == KeyboardMode.SHIFT || capsLock || autoCapsActive()
 
     fun showVoice() {
         voiceFirst = true
@@ -348,6 +375,8 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         super.onDetachedFromWindow()
         soundPlayer?.release()
         soundPlayer = null
+        haptics?.release()
+        haptics = null
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -362,17 +391,19 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         val rainbowActive = settings.rainbowTaps
         if (!rainbowActive && ripples.isNotEmpty()) ripples.clear()
         val pressedHue = if (rainbowActive && pressed != null) currentPressHue(now) else null
+        val pressT = ((now - pressStart).coerceAtLeast(0L) / PRESS_ANIM_MS).coerceIn(0f, 1f)
+        val pressEase = 1f - (1f - pressT) * (1f - pressT)
         for (hit in hits) {
             val action = hit.key.action
             val special = action !in listOf(Key.Action.TEXT, Key.Action.SPACE)
-            val isShiftOneShot = action == Key.Action.SHIFT && mode == KeyboardMode.SHIFT && !capsLock
+            val isShiftOneShot = action == Key.Action.SHIFT && !capsLock && (mode == KeyboardMode.SHIFT || autoCapsActive())
             val isCapsLock = action == Key.Action.SHIFT && capsLock
             val isEnter = action == Key.Action.ENTER
             val isPressed = hit === pressed
             val rainbowPressed = isPressed && rainbowActive && !isCapsLock && pressedHue != null
             val isLimeFill = isCapsLock || (isPressed && !rainbowActive)
             val accentFill = isLimeFill || rainbowPressed
-            val pressedGrow = if (isPressed) 0.75f * density else 0f
+            val pressedGrow = if (isPressed) (0.35f + 0.95f * pressEase) * density else 0f
 
             // Subtle bottom shadow lip for tactile depth
             if (!isPressed) {
@@ -442,19 +473,22 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         } else {
             pressed?.let { drawKeyPreview(canvas, it, pressedHue) }
         }
-        if ((rainbowActive && pressed != null) || ripples.isNotEmpty()) postInvalidateOnAnimation()
+        if ((pressed != null && (pressT < 1f || rainbowActive)) || ripples.isNotEmpty()) postInvalidateOnAnimation()
     }
 
     private fun drawKeyPreview(canvas: Canvas, hit: Hit, hue: Float?) {
         if (hit.key.action != Key.Action.TEXT) return
-        val label = if (mode == KeyboardMode.SHIFT && hit.key.action == Key.Action.TEXT) hit.key.label.uppercase() else hit.key.label
+        val label = if (hit.key.action == Key.Action.TEXT && uppercaseVisual()) hit.key.label.uppercase() else hit.key.label
         if (label.length > 2) return
         textPaint.textSize = (if (settings.largeText) 23f else 20f) * density
         val padX = 14 * density
         val w = (textPaint.measureText(label) + padX * 2).coerceAtLeast(46 * density)
         val h = 46 * density
         val left = (hit.bounds.centerX() - w / 2).coerceIn(6 * density, (width - 6 * density - w).coerceAtLeast(6 * density))
-        val top = (hit.bounds.top - h - 9 * density).coerceAtLeast(2 * density)
+        // The preview pops out of the key: it slides up over ~100 ms instead of appearing frozen.
+        val previewT = ((SystemClock.uptimeMillis() - pressStart) / PREVIEW_ANIM_MS).coerceIn(0f, 1f)
+        val previewEase = 1f - (1f - previewT) * (1f - previewT)
+        val top = (hit.bounds.top - h - 9 * density + (1f - previewEase) * 7f * density).coerceAtLeast(2f)
         previewRect.set(left, top, left + w, top + h)
         val fill = if (hue != null) {
             rainbowFillPaint.shader = LinearGradient(
@@ -560,7 +594,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                 canvas.drawText(hit.key.label, cx, baseline, textPaint)
             }
             else -> {
-                val upper = mode == KeyboardMode.SHIFT
+                val upper = uppercaseVisual()
                 val label = if (upper && hit.key.action == Key.Action.TEXT) {
                     hit.key.label.uppercase()
                 } else hit.key.label
@@ -908,17 +942,17 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                         typeButtonRect.contains(event.x, event.y) -> {
                             playKeySound(null)
                             listener?.onToggleKeyboard()
-                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            hapticTick()
                         }
                         languageButtonRect.contains(event.x, event.y) -> {
                             playKeySound(null)
                             listener?.onLanguage()
-                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            hapticTick()
                         }
                         pasteButtonRect.contains(event.x, event.y) -> {
                             playKeySound(null)
                             listener?.onPaste()
-                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            hapticTick()
                         }
                         panelRect.contains(event.x, event.y) || event.y < typeButtonRect.top -> {
                             if (!dictating && !dictationProcessing) {
@@ -933,22 +967,22 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                     when {
                         inToolbarButton(toolbarHideRect, event.x, event.y) -> {
                             playKeySound(null)
-                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            hapticTick()
                             listener?.onHideKeyboard()
                         }
                         inToolbarButton(toolbarSettingsRect, event.x, event.y) -> {
                             playKeySound(null)
-                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            hapticTick()
                             listener?.onSettings()
                         }
                         inToolbarButton(toolbarEmojiRect, event.x, event.y) -> {
                             playKeySound(null)
-                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            hapticTick()
                             toggleEmojiMode()
                         }
                         inToolbarButton(toolbarPasteRect, event.x, event.y) -> {
                             playKeySound(null)
-                            if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            hapticTick()
                             listener?.onPaste()
                         }
                         else -> {
@@ -962,7 +996,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                     invalidate()
                     return true
                 }
-                pressed = hits.firstOrNull { it.bounds.contains(event.x, event.y) }
+                pressed = hitAt(event.x, event.y)
                 pressed?.let { beginKeyPress(it) }
                 if (pressed?.key?.action == Key.Action.BACKSPACE) {
                     backspacing = true
@@ -982,7 +1016,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                 if (pressedKey != null && pressedKey.key.requiresLongPress) {
                     handler.postDelayed(voiceHoldRunnable, voiceHoldDelay)
                 }
-                if (pressed != null && settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                if (pressed != null) hapticTick()
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
@@ -1077,6 +1111,35 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private fun inToolbarButton(button: RectF, x: Float, y: Float): Boolean =
         y <= toolbarHeight && x >= button.left - 2 * density && x <= button.right + 2 * density
 
+    /** Finds the key under a touch, forgiving small misses in the gaps between keys. */
+    private fun hitAt(x: Float, y: Float): Hit? {
+        hits.firstOrNull { it.bounds.contains(x, y) }?.let { return it }
+        if (y < toolbarHeight) return null
+        val slop = 6f * density
+        var best: Hit? = null
+        var bestDistance = Float.MAX_VALUE
+        for (hit in hits) {
+            val dx = when {
+                x < hit.bounds.left -> hit.bounds.left - x
+                x > hit.bounds.right -> x - hit.bounds.right
+                else -> 0f
+            }
+            val dy = when {
+                y < hit.bounds.top -> hit.bounds.top - y
+                y > hit.bounds.bottom -> y - hit.bounds.bottom
+                else -> 0f
+            }
+            if (dx <= slop && dy <= slop) {
+                val distance = dx * dx + dy * dy
+                if (distance < bestDistance) {
+                    bestDistance = distance
+                    best = hit
+                }
+            }
+        }
+        return best
+    }
+
     private fun cancelAlternates() {
         altKey = null
         altItems = emptyList()
@@ -1088,7 +1151,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         if (hit.key.action != Key.Action.TEXT) return
         val alts = KeyboardLayouts.alternates(hit.key.label)
         if (alts.isEmpty()) return
-        val upper = mode == KeyboardMode.SHIFT || capsLock
+        val upper = uppercaseVisual()
         val labels = alts.map { if (upper) it.uppercase() else it }
         val itemW = 46 * density
         val itemGap = 4 * density
@@ -1104,7 +1167,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         }
         altKey = hit
         altSelected = 0
-        if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        hapticTick(longPress = true)
         invalidate()
     }
 
@@ -1147,14 +1210,32 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
             null -> 1.0f
             else -> 0.92f + 0.16f * horizontal
         }
-        playClick(rate, KeySoundPlayer.DEFAULT_VOLUME)
+        playClick(rate)
     }
 
-    private fun playClick(rate: Float, volume: Float = KeySoundPlayer.DEFAULT_VOLUME) {
+    /**
+     * Plays a key click. [scale] is a per-key multiplier (e.g. quieter backspace repeats); Murmur's
+     * Sound volume slider scales it and the media stream applies the phone's system volume on top.
+     */
+    private fun playClick(rate: Float, scale: Float = 1f) {
         if (!settings.keySounds) return
+        val gain = KeyFeedbackLevels.soundGain(settings.soundVolume) * scale
+        if (gain <= 0f) return
         runCatching {
             val player = soundPlayer ?: KeySoundPlayer(context).also { soundPlayer = it }
-            player.play(rate, volume)
+            player.play(rate, gain.coerceIn(0f, 1f))
+        }
+    }
+
+    /**
+     * Plays Murmur's tactile tick. Respects the Haptics switch, the Murmur Vibration strength slider
+     * and the phone's Touch vibration (system haptic feedback) setting.
+     */
+    fun hapticTick(longPress: Boolean = false) {
+        if (!settings.haptics) return
+        runCatching {
+            val player = haptics ?: KeyHaptics(context).also { haptics = it }
+            player.tick(settings.vibrationStrength, longPress)
         }
     }
 
@@ -1171,7 +1252,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private fun activate(key: Key) {
         when (key.action) {
             Key.Action.TEXT -> {
-                val upper = mode == KeyboardMode.SHIFT || capsLock
+                val upper = uppercaseVisual()
                 val output = if (upper) key.output.uppercase() else key.output
                 listener?.onText(output)
                 if (upper && !capsLock) {
@@ -1185,12 +1266,21 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                     capsLock -> {
                         capsLock = false
                         mode = KeyboardMode.LETTERS
+                        // Turning caps lock off means the user wants small letters - even at a sentence start.
+                        if (autoCapsExpected) autoCapsSuppressed = true
                     }
                     mode == KeyboardMode.SHIFT -> {
                         capsLock = true
                         mode = KeyboardMode.SHIFT
                     }
-                    else -> mode = KeyboardMode.SHIFT
+                    autoCapsActive() -> {
+                        // Shift is on automatically for a new sentence; tapping it turns it off.
+                        autoCapsSuppressed = true
+                    }
+                    else -> {
+                        autoCapsSuppressed = false
+                        mode = KeyboardMode.SHIFT
+                    }
                 }
                 rebuildHits()
                 invalidate()
@@ -1297,7 +1387,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         Key.Action.TEXT -> when {
             key.label == "," -> context.getString(R.string.kb_key_comma)
             key.label == "." -> context.getString(R.string.kb_key_period)
-            mode == KeyboardMode.SHIFT || capsLock -> key.label.uppercase()
+            uppercaseVisual() -> key.label.uppercase()
             else -> key.label
         }
         Key.Action.SPACE -> context.getString(R.string.kb_key_space)
@@ -1306,7 +1396,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         Key.Action.SHIFT -> context.getString(
             when {
                 capsLock -> R.string.kb_key_caps_lock
-                mode == KeyboardMode.SHIFT -> R.string.kb_key_shift_on
+                mode == KeyboardMode.SHIFT || autoCapsActive() -> R.string.kb_key_shift_on
                 else -> R.string.kb_key_shift
             },
         )
@@ -1360,7 +1450,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
             Key.Action.ENTER -> listener?.onEnter()
             else -> activate(key)
         }
-        if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        hapticTick()
         notifyAccessibilityChanged()
         return true
     }
@@ -1375,7 +1465,9 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         private const val TOOLBAR_EMOJI = 10002
         private const val TOOLBAR_SETTINGS = 10003
         private const val TOOLBAR_HIDE = 10004
-        private const val RIPPLE_DURATION_MS = 280L
+        private const val RIPPLE_DURATION_MS = 300L
+        private const val PRESS_ANIM_MS = 90f
+        private const val PREVIEW_ANIM_MS = 100f
     }
 }
 

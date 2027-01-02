@@ -76,6 +76,8 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -107,6 +109,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.core.content.ContextCompat
+import android.net.Uri
+import app.murmur.voice.overlay.MurmurBubbleService
+import app.murmur.voice.overlay.OverlayBridge
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -131,6 +137,7 @@ import app.murmur.voice.ui.theme.Paper
 import app.murmur.voice.ui.theme.Surface
 import app.murmur.voice.ui.theme.SurfaceHigh
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class MainActivity : ComponentActivity() {
@@ -217,6 +224,9 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
     var selected by remember { mutableStateOf(false) }
     var micGranted by remember { mutableStateOf(false) }
     var testText by remember { mutableStateOf("") }
+    var bubbleOn by remember { mutableStateOf(false) }
+    var overlayPermission by remember { mutableStateOf(false) }
+    var overlayTyping by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         micGranted = it
@@ -232,10 +242,21 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
         selected = current == component.flattenToString() || current == component.flattenToShortString() ||
             current?.contains(component.className) == true
         micGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        overlayPermission = Settings.canDrawOverlays(context)
+        overlayTyping = OverlayBridge.isEnabled(context)
+        bubbleOn = vm.settings.bubbleEnabled
     }
 
     DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refreshStatus() }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshStatus()
+                // Keep an enabled bubble alive across updates/reboots when Murmur is opened.
+                if (vm.settings.bubbleEnabled && Settings.canDrawOverlays(context)) {
+                    ContextCompat.startForegroundService(context, Intent(context, MurmurBubbleService::class.java))
+                }
+            }
+        }
         val imeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
                 refreshStatus()
@@ -252,6 +273,25 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
             lifecycleOwner.lifecycle.removeObserver(observer)
             context.contentResolver.unregisterContentObserver(imeObserver)
         }
+    }
+
+    fun startBubble() {
+        if (!Settings.canDrawOverlays(context)) {
+            vm.settings.updateBubbleEnabled(true)
+            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        vm.settings.updateBubbleEnabled(true)
+        // A foreground service, not an activity: starts the overlay with its microphone FGS type.
+        ContextCompat.startForegroundService(context, Intent(context, MurmurBubbleService::class.java))
+        bubbleOn = true
+        overlayTyping = OverlayBridge.isEnabled(context)
+    }
+
+    fun stopBubble() {
+        vm.settings.updateBubbleEnabled(false)
+        bubbleOn = false
+        context.stopService(Intent(context, MurmurBubbleService::class.java))
     }
 
     Column(
@@ -380,7 +420,21 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
         ) {
             Preference(stringResource(R.string.pref_haptics_title), stringResource(R.string.pref_haptics_body), vm.settings.haptics) { vm.settings.updateHaptics(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
+            LevelPreference(
+                title = stringResource(R.string.pref_vibration_title),
+                subtitle = stringResource(R.string.pref_vibration_body),
+                value = vm.settings.vibrationStrength,
+                enabled = vm.settings.haptics,
+            ) { vm.settings.updateVibrationStrength(it) }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference(stringResource(R.string.pref_sounds_title), stringResource(R.string.pref_sounds_body), vm.settings.keySounds) { vm.settings.updateKeySounds(it) }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
+            LevelPreference(
+                title = stringResource(R.string.pref_sound_volume_title),
+                subtitle = stringResource(R.string.pref_sound_volume_body),
+                value = vm.settings.soundVolume,
+                enabled = vm.settings.keySounds,
+            ) { vm.settings.updateSoundVolume(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference(stringResource(R.string.pref_rainbow_title), stringResource(R.string.pref_rainbow_body), vm.settings.rainbowTaps) { vm.settings.updateRainbowTaps(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
@@ -393,6 +447,91 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
             Preference(stringResource(R.string.pref_autocorrect_title), stringResource(R.string.pref_autocorrect_body), vm.settings.autocorrect) { vm.settings.updateAutocorrect(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference(stringResource(R.string.pref_suggestions_title), stringResource(R.string.pref_suggestions_body), vm.settings.suggestions) { vm.settings.updateSuggestions(it) }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionLabel(stringResource(R.string.bubble_section))
+        Spacer(Modifier.height(10.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Surface),
+        ) {
+            Preference(stringResource(R.string.bubble_toggle_title), stringResource(R.string.bubble_toggle_body), bubbleOn) { on ->
+                if (on) startBubble() else stopBubble()
+            }
+            if (bubbleOn && !overlayPermission) {
+                Text(
+                    stringResource(R.string.bubble_permission_needed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Mist,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                )
+            }
+            if (bubbleOn && overlayPermission) {
+                HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Text(
+                        stringResource(R.string.bubble_mode_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Paper,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "ask" to stringResource(R.string.bubble_mode_ask),
+                            "insert" to stringResource(R.string.bubble_mode_insert),
+                            "clipboard" to stringResource(R.string.bubble_mode_clipboard),
+                        ).forEach { (mode, label) ->
+                            val selectedMode = vm.settings.bubbleTargetMode == mode
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selectedMode) Lime else SurfaceHigh)
+                                    .clickable { vm.settings.updateBubbleTargetMode(mode) }
+                                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(label, style = MaterialTheme.typography.labelLarge, color = if (selectedMode) Ink else Paper)
+                            }
+                        }
+                    }
+                    Text(
+                        when (vm.settings.bubbleTargetMode) {
+                            "insert" -> stringResource(R.string.bubble_mode_insert_body)
+                            "clipboard" -> stringResource(R.string.bubble_mode_clipboard_body)
+                            else -> stringResource(R.string.bubble_mode_ask_body)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Mist,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 10.dp),
+                    )
+                    HorizontalDivider(color = Hairline)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (overlayTyping) stringResource(R.string.bubble_a11y_ready) else stringResource(R.string.bubble_a11y_prompt),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Mist,
+                    )
+                    if (!overlayTyping) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            stringResource(R.string.bubble_a11y_action),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Lime,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable {
+                                    context.startActivity(OverlayBridge.settingsIntent(context))
+                                }
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -599,6 +738,48 @@ private fun Preference(title: String, subtitle: String, checked: Boolean, onChan
                 uncheckedThumbColor = Mist,
                 uncheckedTrackColor = SurfaceHigh,
                 uncheckedBorderColor = Outline,
+            ),
+        )
+    }
+}
+
+/** Switch row's companion: a 0–100 level slider for Murmur-side sound volume or vibration strength. */
+@Composable
+private fun LevelPreference(title: String, subtitle: String, value: Int, enabled: Boolean, onChange: (Int) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp)
+            .padding(bottom = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+                    color = if (enabled) Paper else Mist,
+                )
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Mist, modifier = Modifier.padding(top = 2.dp))
+            }
+            Text(
+                stringResource(R.string.pref_percent_value, value),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (enabled) Lime else Mist,
+            )
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            enabled = enabled,
+            valueRange = 0f..100f,
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = Lime,
+                activeTrackColor = Lime,
+                inactiveTrackColor = SurfaceHigh,
+                disabledThumbColor = Outline,
+                disabledActiveTrackColor = Outline,
+                disabledInactiveTrackColor = SurfaceHigh,
             ),
         )
     }

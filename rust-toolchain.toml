@@ -1,7 +1,9 @@
 # Rust toolchain for rebuilding the TinyASR static archives with
-# scripts/build_native.ps1. third_party/tinyasr uses Cargo edition 2024, which
-# requires Rust >= 1.85. Keep this in sync with third_party/tinyasr.UPSTREAM.
+# scripts/build_native.ps1. third_party/tinyasr at commit 17d480f uses Cargo
+# edition 2024 and is built and verified with Rust 1.101.0 (the stable channel
+# at the time of the v1.0.9 update). Keep this in sync with
+# third_party/tinyasr.UPSTREAM.
 [toolchain]
-channel = "1.85.0"
+channel = "1.101.0"
 profile = "minimal"
 components = ["rustfmt", "clippy"]

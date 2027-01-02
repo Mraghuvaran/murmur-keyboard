@@ -31,10 +31,15 @@
     <string name="section_make_it_yours">Під себе</string>
     <string name="pref_haptics_title">Вібрація</string>
     <string name="pref_haptics_body">Легкий відгук для кожної клавіші</string>
+    <string name="pref_vibration_title">Сила вібрації</string>
+    <string name="pref_vibration_body">Масштабує системну вібрацію дотиків</string>
     <string name="pref_sounds_title">Звуки клавіш</string>
     <string name="pref_sounds_body">М\'який клік для кожної клавіші</string>
+    <string name="pref_sound_volume_title">Громкість звуку</string>
+    <string name="pref_sound_volume_body">Масштабує гучність медіа на пристрої</string>
     <string name="pref_rainbow_title">Райдужні натискання</string>
     <string name="pref_rainbow_body">Кольорове світіння під кожним натисканням</string>
+    <string name="pref_percent_value">%1$d%%</string>
     <string name="pref_number_title">Рядок цифр</string>
     <string name="pref_number_body">Цифри завжди під рукою</string>
     <string name="pref_large_title">Великі клавіші</string>
@@ -46,11 +51,43 @@
     <string name="pref_suggestions_title">Підказки слів</string>
     <string name="pref_suggestions_body">Доповнювати слова й підсвічувати ймовірні клавіші (англійська)</string>
     <string name="section_keyboard_height">Висота клавіатури</string>
+
+    <!-- Floating bubble -->
+    <string name="bubble_section">Плаваючий значок</string>
+    <string name="bubble_toggle_title">Плаваючий значок Murmur</string>
+    <string name="bubble_toggle_body">Натисніть або утримуйте маленький значок, щоб диктувати деніде</string>
+    <string name="bubble_mode_title">Коли ви закінчили говорити</string>
+    <string name="bubble_mode_ask">Питати</string>
+    <string name="bubble_mode_insert">Вставити текст</string>
+    <string name="bubble_mode_clipboard">Лише копія</string>
+    <string name="bubble_mode_ask_body">Щоразу пропонувати: вставити чи скопіювати</string>
+    <string name="bubble_mode_insert_body">Друкувати текст одразу в активне поле</string>
+    <string name="bubble_mode_clipboard_body">Тихо копіювати текст у буфер обміну</string>
+    <string name="bubble_ask_title">Вставити диктування?</string>
+    <string name="bubble_ask_body">Виберіть, куди надіслати текст. Він залишається приватним на цьому пристрої.</string>
+    <string name="bubble_ask_clipboard">Скопіювати в буфер</string>
+    <string name="bubble_ask_cancel">Скасувати</string>
+    <string name="bubble_ask_send">Вставити текст</string>
+    <string name="bubble_start">Показати значок</string>
+    <string name="bubble_stop">Сховати значок</string>
+    <string name="bubble_permission_needed">Дозвольте Murmur показувати поверх інших застосунків</string>
+    <string name="bubble_a11y_prompt">Для вставки тексту в будь-яке поле увімкніть «Murmur overlay typing» у спеціальних можливостях. Без цього текст копіюється в буфер обміну.</string>
+    <string name="bubble_a11y_action">Відкрити спеціальні можливості</string>
+    <string name="bubble_a11y_ready">Вставка через спеціальні можливості увімкнена</string>
+    <string name="bubble_label">Значок Murmur</string>
+    <string name="bubble_channel_name">Плаваючий значок</string>
+    <string name="bubble_channel_desc">Тримає значок диктування Murmur видимим</string>
+    <string name="bubble_notification_title">Значок Murmur увімкнено</string>
+    <string name="bubble_notification_text">Натисніть або утримуйте значок, щоб диктувати</string>
+    <string name="bubble_notification_hide">Сховати</string>
+    <string name="bubble_copied">Скопійовано в буфер — вставте довгим натисканням</string>
+    <string name="overlay_a11y_label">Murmur overlay typing</string>
+    <string name="overlay_a11y_description">Дозволяє значку Murmur вставляти текст у поле вводу. Murmur вставляє текст лише після зупинки значка.</string>
     <string name="height_compact">Компактна</string>
     <string name="height_default">Звичайна</string>
     <string name="height_tall">Висока</string>
     <string name="languages_card_title">Мови</string>
-    <string name="languages_card_body">Англійська, російська та українська вже вбудовані. Додайте інші голоси для офлайн-диктування.</string>
+    <string name="languages_card_body">Англійська вже вбудована з новою моделлю TinyASR v11. Додайте російську, українську та інші мови для офлайн-диктування.</string>
 
     <!-- Privacy & support -->
     <string name="privacy_title">Приватність за замовчуванням</string>
@@ -101,7 +138,7 @@
     <string name="about_source_body">Murmur розповсюджується за ліцензією GPL-3.0-or-later. Переглядайте, перевіряйте та збирайте на GitHub.</string>
     <string name="about_source_action">Відкрити на GitHub</string>
     <string name="about_licenses_title">Подяки та ліцензії</string>
-    <string name="about_licenses_body">TinyASR (GPL-3.0+) · Silero VAD (MIT) · Instrument Serif і Inter (OFL-1.1) · makes-sense keyboard-36kb (Apache-2.0) · AndroidX, Compose, Kotlin, OkHttp (Apache-2.0 / MIT). Повні відомості наведено у файлі THIRD_PARTY_NOTICES.md.</string>
+    <string name="about_licenses_body">TinyASR (Apache-2.0) · Silero VAD (MIT) · Instrument Serif і Inter (OFL-1.1) · makes-sense keyboard-36kb (Apache-2.0) · AndroidX, Compose, Kotlin, OkHttp (Apache-2.0 / MIT). Повні відомості наведено у файлі THIRD_PARTY_NOTICES.md.</string>
 
     <!-- Diagnostics -->
     <string name="about_diag_title">Діагностика</string>

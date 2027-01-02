@@ -16,6 +16,8 @@ app/src/main/assets/models/*.tzf
 app/src/main/assets/models/*.onnx
 app/src/main/assets/models/*.tpar
 app/src/main/assets/models/*.part
+# Rust build output from rebuilding the native engine locally.
+third_party/tinyasr/target/
 rustup-init.exe
 .gradle-dist/
 gradle.zip

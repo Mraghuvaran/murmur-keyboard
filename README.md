@@ -23,20 +23,21 @@ any app.
 
 ## Features
 
-- **Voice-first keyboard:** live symmetric-envelope waveform, recognition preview, and punctuation/full-context finishing powered by on-device **TinyASR**.
+- **Voice-first keyboard:** live symmetric-envelope waveform, recognition preview, and punctuation/capitalization powered by on-device **TinyASR v11** (the new English model embeds its punctuation and capitalization transformer, so dictated English arrives properly cased and punctuated).
 - **Smart typing (36 KB offline model, English):** bundled `makes-sense/keyboard-36kb` character LM (35,856 params) adds inline ghost word-completion (space accepts, keep typing to replace), three lime next-letter hint dots, and backspace-undo autocorrect that learns your words into a local personal dictionary.
-- **Full typed layouts:** QWERTY, numbers, symbols, emoji, Cyrillic, Greek, Hebrew, Arabic, Persian, Armenian, Georgian, Hindi, and Thai — with long-press alternate characters, press-preview bubble, double-tap Caps Lock, cursor slide on the spacebar, and configurable keyboard height (`Compact` / `Default` / `Tall`). The Samsung-inspired bottom row puts `!#1`, a globe language key, comma, space, period, the voice-canvas key, and Enter within reach; emoji lives in the circular toolbar. Typing feels tactile with **tap sounds** (soft synthesized clicks, per-key pitch) and **rainbow taps** (a bright hue that drifts while held and leaves a fading halo). Both are toggles in Setup → *Make it yours*. The ◉ voice-canvas key returns to voice only on a deliberate ~320 ms hold, so short taps near the spacebar are ignored, and the chosen typed/voice mode is persisted and restored whenever the input view is recreated (across fields and apps).
-- **Offline multilingual packs:** English, Russian, and Ukrainian bundled in one `en-ru-uk` pack (with localized UI in English, Russian, and Ukrainian); 38 packs in total — the bundled pack plus 37 additional downloadable packs — covering 81 language entries across 76 distinct language codes, downloaded over HTTPS with SHA-256 verification.
+- **Full typed layouts:** QWERTY, numbers, symbols, emoji, Cyrillic, Greek, Hebrew, Arabic, Persian, Armenian, Georgian, Hindi, and Thai — with long-press alternate characters, press-preview bubble, double-tap Caps Lock, cursor slide on the spacebar, and configurable keyboard height (`Compact` / `Default` / `Tall`). The Samsung-inspired bottom row puts `!#1`, a globe language key, comma, space, period, the voice-canvas key, and Enter within reach; emoji lives in the circular toolbar. Typing feels tactile with **tap sounds** (soft synthesized clicks, per-key pitch, played on the media stream so your phone's system/media volume controls them) and **rainbow taps** (a bright hue that drifts while held and leaves a fading halo). Setup → *Make it yours* adds **Sound volume** (0–100%) and **Vibration strength** (0–100%) sliders next to the *Key sounds* and *Haptic feedback* switches: effective click level = phone media volume × Murmur slider, and vibration follows Android's Touch vibration setting × Murmur strength. Typing stays fluid because input commits immediately while the 36 KB model's hints, autocorrect precompute and word completion run off the main thread (debounced while you type fast), with eased key-press/preview animations and forgiving gap hit-testing. The ◉ voice-canvas key returns to voice only on a deliberate ~320 ms hold, so short taps near the spacebar are ignored, and the chosen typed/voice mode is persisted and restored whenever the input view is recreated (across fields and apps).
+- **Offline multilingual packs:** the improved **English** model (`en.tzf.gz`, 33.7 MiB, TZF8/TinyASR v11, ~25% lower error rates than the old en-ru-uk English, punctuation + capitalization built in) is bundled; Russian, Ukrainian (`en-ru-uk`, 32 MiB) and 36 more packs are downloadable. 39 packs in total — the bundled pack plus 38 additional downloadable packs — covering 82 language entries across 77 distinct language codes, downloaded over HTTPS with SHA-256 verification. Localized UI in English, Russian, and Ukrainian.
 - **Languages & About tabs:** Installed/Available filter, storage usage summary, download Retry, protected bundled pack, app version, GitHub link, privacy card, credits, and optional UPI support.
 - **Accessibility & RTL:** TalkBack/switch-access virtual nodes for every drawn key, toolbar button, and voice control (with live Shift/Caps Lock and dictation state announcements), 48 dp touch targets, ≥3:1 idle waveform contrast, collapsible setup hero while the keyboard is open, and `supportsRtl` enabled.
 - **Bundled typography:** Instrument Serif (display/headings) + Inter (UI/keys) with the serif wordmark launcher icon.
 - **No transcript history:** dictated text goes only into the active Android input field.
+- **Floating Murmur bubble (optional):** Setup → *Floating bubble* shows a draggable, always-on-top lime-rimmed orb. Tap to start/stop hands-free dictation, hold to talk while pressed, or drag to move (it snaps to the nearest edge). While recording it expands into a pill with a live waveform and transcript; when finished you can **Insert text** into the focused field, **Copy to clipboard**, or choose each time (default). Insertion uses Murmur's optional *Overlay typing* accessibility service; without it transcripts copy to the clipboard. The bubble runs in its own foreground service/process and reuses the keyboard's hardened dictation controller.
 
 See the latest demo kit in [`store/demo/`](store/demo/) ([poster](store/demo/poster.png), [demo video](store/demo/murmur-demo-v1.0.3.mp4), and [post copy](store/demo/x-post.md)).
 
 ## Build
 
-Requirements: JDK 17, Android SDK 36, NDK r28, CMake 3.22.1, and Rust 1.85 (pinned by
+Requirements: JDK 17, Android SDK 36, NDK r28, CMake 3.22.1, and Rust 1.101 (pinned by
 `rust-toolchain.toml`) for rebuilding the native engine.
 
 ```powershell
@@ -53,7 +54,7 @@ To rebuild the native engine after changing TinyASR:
 ```
 
 The vendored source is pinned in `third_party/tinyasr` at commit
-`39021c5372df3d311c9968583c60331e03ab097b` (recorded machine-readably in
+`17d480f8b9fba8cce6e46d91e4c66a339df0e00a` (recorded machine-readably in
 `third_party/tinyasr.UPSTREAM`), the rebuild uses the toolchain pinned in
 `rust-toolchain.toml` and `cargo build --locked`, and the three checked-in archives
 (`app/src/main/cpp/tinyasr/<abi>/libtinyasr.a`) are pinned by
@@ -146,11 +147,11 @@ Murmur is free and open source. If it helps you, optional donations are welcome 
 ## Licenses and attribution
 
 Murmur is distributed under GPL-3.0-or-later. TinyASR and its quantized models are
-also GPL-3.0-or-later. The bundled Silero VAD model is MIT-licensed and the bundled
-autocorrect model is Apache-2.0. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+Apache-2.0 (GPLv3-compatible). The bundled Silero VAD model is MIT-licensed and the
+bundled autocorrect model is Apache-2.0. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 
 - Engine and models: https://huggingface.co/TelegramMessenger/TinyASR
-- Native engine: https://github.com/dkaraush/tinyasr (vendored at `39021c5372df3d311c9968583c60331e03ab097b`; see `third_party/tinyasr.UPSTREAM` and `third_party/tinyasr/SHA256SUMS`)
+- Native engine: https://github.com/dkaraush/tinyasr (vendored at `17d480f8b9fba8cce6e46d91e4c66a339df0e00a`; see `third_party/tinyasr.UPSTREAM` and `third_party/tinyasr/SHA256SUMS`)
 - Smart typing / autocorrect model: `makes-sense/keyboard-36kb` (Apache-2.0, see `third_party/makes-sense/LICENSE`)
 - Typography: Instrument Serif & Inter (SIL OFL-1.1)
 - Silero VAD: MIT (see `third_party/silero-vad/LICENSE`)

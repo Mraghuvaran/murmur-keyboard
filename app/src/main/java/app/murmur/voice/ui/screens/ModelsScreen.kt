@@ -66,7 +66,7 @@ import app.murmur.voice.ui.theme.Paper
 import app.murmur.voice.ui.theme.Surface
 import app.murmur.voice.ui.theme.SurfaceHigh
 
-private const val BUNDLED_PACK_ID = "en-ru-uk"
+private const val BUNDLED_PACK_ID = "en"
 
 @Composable
 fun ModelsScreen(vm: KeyboardViewModel) {

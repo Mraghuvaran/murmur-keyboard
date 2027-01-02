@@ -4,6 +4,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKS = {
+    # New TinyASR v11 English model (TZF8, ~33.7 MiB, punctuation + capitalization built in).
+    # The engine also recognizes en-CA, en-GB and en-AU from this file; the app exposes the
+    # default en-US variant as "English" so the language picker stays one entry per language.
+    "en": [("en-US", "English")],
     "en-ru-uk": [("en", "English"), ("ru", "Russian"), ("uk", "Ukrainian")],
     "en-es-it-pt": [("en", "English"), ("es", "Spanish"), ("it", "Italian"), ("pt", "Portuguese")],
     "en-fa": [("en", "English"), ("fa", "Persian")],

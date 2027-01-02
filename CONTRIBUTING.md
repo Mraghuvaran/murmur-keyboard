@@ -12,7 +12,7 @@ Thanks for helping make private, on-device voice typing better.
 
 ## Development setup
 
-Requirements: JDK 17, Android SDK 36, NDK r28, CMake 3.22.1, and Rust 1.85 (pinned by
+Requirements: JDK 17, Android SDK 36, NDK r28, CMake 3.22.1, and Rust 1.101 (pinned by
 `rust-toolchain.toml`).
 
 ```powershell

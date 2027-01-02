@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Murmur overlay text insertion: used only by the floating Murmur bubble to type the transcript
+     into the focused field. No screen content is read, stored or shared for any other purpose. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canPerformGestures="false"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/overlay_a11y_description"
+    android:notificationTimeout="100"
+    android:settingsActivity="app.murmur.voice.MainActivity" />

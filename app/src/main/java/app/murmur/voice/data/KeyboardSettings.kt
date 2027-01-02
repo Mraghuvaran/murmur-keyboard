@@ -18,6 +18,10 @@ class KeyboardSettings(context: Context) {
     var suggestions by mutableStateOf(prefs.getBoolean("suggestions", true)); private set
     var keySounds by mutableStateOf(prefs.getBoolean("key_sounds", true)); private set
     var rainbowTaps by mutableStateOf(prefs.getBoolean("rainbow_taps", true)); private set
+    var soundVolume by mutableStateOf(prefs.getInt("sound_volume", 40).coerceIn(0, 100)); private set
+    var vibrationStrength by mutableStateOf(prefs.getInt("vibration_strength", 60).coerceIn(0, 100)); private set
+    var bubbleEnabled by mutableStateOf(prefs.getBoolean("bubble_enabled", false)); private set
+    var bubbleTargetMode by mutableStateOf(prefs.getString("bubble_target_mode", "ask") ?: "ask"); private set
     var userWords: Set<String> by mutableStateOf(prefs.getStringSet("user_words", emptySet()) ?: emptySet()); private set
     var languageCode by mutableStateOf(prefs.getString("language", "en") ?: "en"); private set
 
@@ -31,6 +35,18 @@ class KeyboardSettings(context: Context) {
     fun updateSuggestions(value: Boolean) { prefs.edit { putBoolean("suggestions", value) }; suggestions = value }
     fun updateKeySounds(value: Boolean) { prefs.edit { putBoolean("key_sounds", value) }; keySounds = value }
     fun updateRainbowTaps(value: Boolean) { prefs.edit { putBoolean("rainbow_taps", value) }; rainbowTaps = value }
+    fun updateSoundVolume(value: Int) {
+        val level = value.coerceIn(0, 100)
+        prefs.edit { putInt("sound_volume", level) }
+        soundVolume = level
+    }
+    fun updateVibrationStrength(value: Int) {
+        val level = value.coerceIn(0, 100)
+        prefs.edit { putInt("vibration_strength", level) }
+        vibrationStrength = level
+    }
+    fun updateBubbleEnabled(value: Boolean) { prefs.edit { putBoolean("bubble_enabled", value) }; bubbleEnabled = value }
+    fun updateBubbleTargetMode(value: String) { prefs.edit { putString("bubble_target_mode", value) }; bubbleTargetMode = value }
     fun addUserWord(word: String) {
         val lower = word.lowercase()
         if (lower.length < 2) return
@@ -51,6 +67,10 @@ class KeyboardSettings(context: Context) {
         suggestions = prefs.getBoolean("suggestions", true)
         keySounds = prefs.getBoolean("key_sounds", true)
         rainbowTaps = prefs.getBoolean("rainbow_taps", true)
+        soundVolume = prefs.getInt("sound_volume", 40).coerceIn(0, 100)
+        vibrationStrength = prefs.getInt("vibration_strength", 60).coerceIn(0, 100)
+        bubbleEnabled = prefs.getBoolean("bubble_enabled", false)
+        bubbleTargetMode = prefs.getString("bubble_target_mode", "ask") ?: "ask"
         userWords = prefs.getStringSet("user_words", emptySet()) ?: emptySet()
         languageCode = prefs.getString("language", "en") ?: "en"
     }

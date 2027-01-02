@@ -2,8 +2,8 @@
 
 ## 1. Source and license
 
-- [ ] Publish the complete source under GPL-3.0-or-later.
-- [ ] Keep `third_party/tinyasr` at the commit recorded in `third_party/tinyasr.UPSTREAM` (`39021c5372df3d311c9968583c60331e03ab097b`).
+- [ ] Publish the complete source under GPL-3.0-or-later (the app's own code; TinyASR is Apache-2.0 and GPLv3-compatible).
+- [ ] Keep `third_party/tinyasr` at the commit recorded in `third_party/tinyasr.UPSTREAM` (`17d480f8b9fba8cce6e46d91e4c66a339df0e00a`, TinyASR v11, Apache-2.0).
 - [ ] Verify the prebuilt archives against `third_party/tinyasr/SHA256SUMS` (`sha256sum -c third_party/tinyasr/SHA256SUMS` from the repository root).
 - [ ] Include the native build scripts (`scripts/build_native.ps1`, `scripts/copy_native.ps1`), the pinned Rust toolchain (`rust-toolchain.toml`) and the vendored TinyASR license.
 - [ ] Include the model source URL and third-party attribution, and keep the Silero VAD MIT text vendored at `third_party/silero-vad/LICENSE`.
@@ -15,8 +15,8 @@
 Current values in `app/build.gradle.kts`:
 
 - `applicationId`: `app.murmur.voice`
-- `versionCode`: `6`
-- `versionName`: `1.0.5`
+- `versionCode`: `10`
+- `versionName`: `1.0.9`
 
 Increase `versionCode` for every Google Play upload, bump `versionName`, add the matching
 `CHANGELOG.md` section, then tag the release `v<versionName>`. The Release workflow refuses
@@ -103,8 +103,8 @@ access can prevent future updates.
 
 - [ ] Confirm the tag matches `versionName` in `app/build.gradle.kts` (checked by CI).
 - [ ] Confirm the AAB contains all three ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64` (checked by CI).
-- [ ] Confirm the AAB includes `models.json` with 38 packs and 81 language entries (verify locally; CI does not assert catalog counts).
-- [ ] Confirm the APK/AAB declares only `RECORD_AUDIO` and `INTERNET`, plus AndroidX's generated signature-level receiver permission.
+- [ ] Confirm the AAB includes `models.json` with 39 packs and 82 language entries (verify locally; CI does not assert catalog counts), and that the bundled `en.tzf.gz` matches its `models.json` SHA-256.
+- [ ] Confirm the APK/AAB declares `RECORD_AUDIO`, `VIBRATE`, `INTERNET`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` and `POST_NOTIFICATIONS`, plus AndroidX's generated signature-level receiver permission.
 - [ ] Confirm every release APK passes `apksigner verify --print-certs` and the bundle passes `jarsigner -verify` (checked by CI).
 - [ ] Install a signed release APK and repeat voice and typed input tests.
 - [ ] Test with the network disabled after installation.

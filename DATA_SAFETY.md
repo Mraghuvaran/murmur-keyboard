@@ -1,6 +1,6 @@
 # Google Play Data Safety answers
 
-These answers describe Murmur Keyboard version 1.0.4 (`app.murmur.voice`).
+These answers describe Murmur Keyboard version 1.0.9 (`app.murmur.voice`).
 Re-check them whenever data handling changes or a dependency is added.
 
 ## Summary answers
@@ -43,6 +43,38 @@ voice surface.
 
 Murmur does not require a network connection for recognition after the selected
 language pack is installed.
+
+### Vibration
+
+**Feature:** optional haptic feedback for typed keys and dictation controls.
+
+**User benefit:** tactile confirmation whose strength is set by Murmur's
+Vibration strength slider and by the phone's Touch vibration setting.
+
+**Data access:** none. `VIBRATE` is a normal Android permission with no runtime
+prompt, and Murmur does not read or transmit sensor or vibration data.
+
+### Display over other apps and notifications
+
+**Feature:** optional floating Murmur bubble for dictating into any app.
+
+**User benefit:** hold or tap a small on-screen orb to dictate without switching keyboards.
+
+**Data access:** none beyond what the bubble displays. The overlay permission only draws the
+bubble; the notification is the ongoing "bubble is on" control. Neither collects or transmits
+data.
+
+### Accessibility (`Murmur overlay typing`)
+
+**Feature:** optional text insertion for the floating bubble.
+
+**User benefit:** puts the finished transcript into the focused field of whichever app is open.
+
+**Data access:** the accessibility service can see the focused editable field so it can perform
+`ACTION_SET_TEXT`. Murmur processes that information only at the moment you stop a bubble
+recording, does not store or log screen content, does not share it, and exposes no general
+automation actions to other apps. If the service is off, the bubble copies text to the clipboard
+instead.
 
 ## Privacy policy
 

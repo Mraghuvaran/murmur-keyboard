@@ -2,24 +2,28 @@
 
 ## TinyASR
 
-Copyright (c) TinyASR contributors. Licensed under GNU GPL v3.0 or later.
+Copyright (c) TinyASR contributors. Licensed under the Apache License, Version 2.0.
 https://github.com/dkaraush/tinyasr
 
 Vendored source: `third_party/tinyasr`, pinned at upstream commit
-`39021c5372df3d311c9968583c60331e03ab097b` (2026-12-23) — see
+`17d480f8b9fba8cce6e46d91e4c66a339df0e00a` (2027-01-02) — see
 `third_party/tinyasr.UPSTREAM` for machine-readable provenance. The prebuilt static
 archives under `app/src/main/cpp/tinyasr/` are checked against
-`third_party/tinyasr/SHA256SUMS`.
+`third_party/tinyasr/SHA256SUMS`. The full Apache-2.0 text is vendored at
+`third_party/tinyasr/LICENSE`.
 
 The bundled quantized models are from:
 https://huggingface.co/TelegramMessenger/TinyASR
 
-The bundled language pack `app/src/main/assets/models/en-ru-uk.tzf.gz` (sha256
-`5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53`, matching its
-`models.json` entry) and the bundled 700 KB punctuation/paragraph model
+The bundled English pack `app/src/main/assets/models/en.tzf.gz` (35,370,459 bytes; sha256
+`90099a89382206519d84202a902d818cac6779187932e2b1f4571c48ba314574`, matching its
+`models.json` entry) is the new TinyASR v11 English model (TZF8 with an embedded
+punctuation and capitalization model). The bundled 700 KB punctuation/paragraph model
 `app/src/main/assets/models/tinypar.tpar.gz` (sha256
 `cc84c450dd4e4fd84932e09f1e4154cced22ce2026a2e949d26ceeca072a4d50`) are redistributed
-unmodified under the same GPL-3.0-or-later terms.
+unmodified under the same Apache-2.0 terms. The older multilingual `en-ru-uk.tzf.gz`
+(English/Russian/Ukrainian, v10) remains available as a downloadable pack, as do the
+other 37 packs from https://huggingface.co/TelegramMessenger/TinyASR.
 
 Models were trained primarily on YODAS v3 (ESPnet, CC BY 3.0). See the dataset
 card for per-source attribution.

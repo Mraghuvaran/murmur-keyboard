@@ -22,7 +22,7 @@ https://github.com/Mraghuvaran/murmur-keyboard
 
 3/ The typed keyboard runs a 35,856-parameter character LM in 36 KB: it finishes words ("tomo" → "tomorrow"), hints the three most likely next keys, and fixes typos at space when it's ≥90% sure — press backspace to undo a fix, and murmur learns your word.
 
-4/ Typography is a bundled Instrument Serif + Inter pairing, dark "ink + lime" palette, and the launcher icon is the serif wordmark. Built with Kotlin/Compose; engine ported from the Apache-2.0 makes-sense/keyboard-36kb + GPL-3.0 TinyASR.
+4/ Typography is a bundled Instrument Serif + Inter pairing, dark "ink + lime" palette, and the launcher icon is the serif wordmark. Built with Kotlin/Compose; smart typing uses Apache-2.0 makes-sense/keyboard-36kb and on-device speech uses Apache-2.0 TinyASR.
 
 5/ GPL-3.0, no analytics, no tracking — audit or build it yourself:
 https://github.com/Mraghuvaran/murmur-keyboard/releases/tag/v1.0.3

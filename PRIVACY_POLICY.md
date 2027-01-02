@@ -62,6 +62,10 @@ use third-party analytics. The app has no advertising or tracking SDKs.
 ## Permissions
 
 - **Microphone:** required only for on-device voice typing.
+- **Vibration:** used only for optional tactile feedback on keys and dictation controls; no sensor or vibration data is collected.
+- **Display over other apps (`SYSTEM_ALERT_WINDOW`):** optional; used only to draw the floating Murmur dictation bubble on top of other apps when you switch it on in Setup. It does not read screen content.
+- **Accessibility (`Murmur overlay typing`):** optional and off by default. Used only to insert your finished bubble dictation into the field you are focused on. Murmur does not read, log, store or share screen content, and inserts text only when you stop a bubble recording. Without it, transcripts are copied to the clipboard instead.
+- **Notifications (`POST_NOTIFICATIONS`):** optional; used for the low-importance ongoing notification that keeps the floating bubble visible and lets you hide it.
 - **Internet:** required only to download optional language packs.
 
 Typed mode does not require microphone access. You can revoke microphone access

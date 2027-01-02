@@ -31,10 +31,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
 
 private const val TAG = "MurmurIme"
 
@@ -62,6 +66,15 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     private var lastHaptic = 0L
     private var pendingSuffix = ""
     private var lastCorrection: Triple<String, String, Long>? = null
+    private var hintsJob: Job? = null
+    private var typingAssistJob: Job? = null
+    @Volatile private var assistGeneration = 0L
+    @Volatile private var fixCache: FixCache? = null
+    private val assistExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "murmur-assist").apply { isDaemon = true }
+    }
+    private val assistDispatcher = assistExecutor.asCoroutineDispatcher()
+    private data class FixCache(val context: String, val result: String?)
 
     /** Pins the installed model for one dictation (ref-counted in [ModelRepository], so it cannot be freed mid-session). */
     private val modelGate = object : ModelGate {
@@ -73,10 +86,9 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
                 refreshKeyboardLanguage()
             }
             val effective = settings.languageCode
-            val pack = models.packs.value.firstOrNull {
-                it.id in models.installed.value && it.languages.any { lang -> lang.code == effective }
-            } ?: error("Install this language pack in Murmur settings first.")
-            return ModelLease(models.acquire(pack.id), effective)
+            val resolved = models.resolve(effective)
+                ?: error("Install this language pack in Murmur settings first.")
+            return ModelLease(models.acquire(resolved.packId), resolved.language)
         }
 
         override fun release(handle: Long) = models.releaseHandle(handle)
@@ -129,6 +141,14 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
                 Diagnostics.log(TAG, "model initialization failed", t)
             }
         }
+        // Parse the 36 KB autocorrect model before the first key press so typing never pays for it.
+        scope.launch(Dispatchers.Default) {
+            try {
+                autoCorrect
+            } catch (t: Throwable) {
+                Diagnostics.log(TAG, "autocorrect warm-up failed", t)
+            }
+        }
     }
 
     override fun onCreateInputView(): View {
@@ -139,6 +159,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         // view recreation can never silently fall back to the voice canvas.
         if (settings.typedPreferred) keyboard.showKeyboard() else keyboard.showVoice()
         refreshKeyboardLanguage()
+        updateAutoCaps(currentInputConnection)
         // ...and re-apply any dictation that is still running so the new view shows it (and stays in the same
         // typed/voice mode: restoreUi only touches the dictation preview, never the mode).
         dictation.restoreUi()
@@ -163,15 +184,30 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         settings.reload()
         pendingSuffix = ""
         lastCorrection = null
+        invalidateAssists()
         ensureLanguage()
         refreshKeyboardLanguage()
         if (settings.typedPreferred) keyboard.showKeyboard() else keyboard.showVoice()
         keyboard.setLetterHints(emptySet())
+        updateAutoCaps(currentInputConnection)
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (newSelStart == newSelEnd) updateAutoCaps(currentInputConnection)
     }
 
     override fun onFinishInput() {
         pendingSuffix = ""
         lastCorrection = null
+        invalidateAssists()
         dictation.cancel()
         super.onFinishInput()
     }
@@ -179,18 +215,22 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     override fun onFinishInputView(finishingInput: Boolean) {
         // Hiding the keyboard (app auto-hide on send, back gesture, another IME taking over) ends any dictation:
         // the mic must not stay hot while the voice panel is not even visible.
+        invalidateAssists()
         dictation.cancel()
         super.onFinishInputView(finishingInput)
     }
 
     override fun onWindowHidden() {
+        invalidateAssists()
         dictation.cancel()
         super.onWindowHidden()
     }
 
     override fun onDestroy() {
         dictation.cancel()
+        invalidateAssists()
         scope.cancel()
+        assistExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -200,19 +240,19 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         pendingSuffix = ""
         lastCorrection = null
         if (text.length == 1 && text[0] in ".!?,;:") applyAutocorrect()
-        val before = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
-        val capitalized = if (settings.autoCapitalize && (before.isEmpty() || before.last() in ".!?\n")) {
-            text.uppercase()
-        } else text
-        connection.commitText(capitalized, 1)
-        updateHints(connection)
-        maybeSuggest(capitalized, connection)
+        // Case is already decided by the keyboard view's Shift / auto-shift state; commit verbatim.
+        connection.commitText(text, 1)
+        // Input is committed synchronously; language-model assists run off the main thread.
+        val isLetter = text.length == 1 && text[0].lowercaseChar() in 'a'..'z'
+        scheduleAssists(connection, allowTypingAssist = isLetter)
+        updateAutoCaps(connection)
     }
 
     override fun onBackspace() {
         if (pendingSuffix.isNotEmpty()) {
             currentInputConnection?.setComposingText("", 1)
             pendingSuffix = ""
+            updateAutoCaps(currentInputConnection)
             return
         }
         val connection = currentInputConnection ?: return
@@ -225,14 +265,17 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
                 val lowered = correction.first.lowercase()
                 autoCorrect?.addUserWord(lowered)
                 settings.addUserWord(lowered)
+                fixCache = null
                 lastCorrection = null
-                updateHints(connection)
+                scheduleAssists(connection, allowTypingAssist = false)
+                updateAutoCaps(connection)
                 return
             }
             // Deleting the space right after a correction keeps the undo window open.
             if (connection.getTextBeforeCursor(1, 0)?.toString() == " ") {
                 connection.deleteSurroundingText(1, 0)
-                updateHints(connection)
+                scheduleAssists(connection, allowTypingAssist = false)
+                updateAutoCaps(connection)
                 return
             }
         }
@@ -240,7 +283,8 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         val selected = connection.getSelectedText(0)
         if (!selected.isNullOrEmpty()) connection.commitText("", 1)
         else connection.deleteSurroundingText(1, 0)
-        updateHints(connection)
+        scheduleAssists(connection, allowTypingAssist = false)
+        updateAutoCaps(connection)
     }
 
     override fun onEnter() {
@@ -251,19 +295,23 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
             connection.performEditorAction(action)
         } else sendKey(KeyEvent.KEYCODE_ENTER)
+        updateAutoCaps(currentInputConnection)
     }
 
     override fun onSpace() {
         acceptSuggestion()
         applyAutocorrect()
-        currentInputConnection?.commitText(" ", 1)
-        updateHints(currentInputConnection)
+        val connection = currentInputConnection ?: return
+        connection.commitText(" ", 1)
+        scheduleAssists(connection, allowTypingAssist = false)
+        updateAutoCaps(connection)
     }
 
     private fun suggestionsEnabled(): Boolean =
         settings.suggestions && settings.languageCode.substringBefore("-") == "en"
 
     private fun cancelSuggestion() {
+        invalidateAssists()
         if (pendingSuffix.isEmpty()) return
         currentInputConnection?.setComposingText("", 1)
         pendingSuffix = ""
@@ -276,25 +324,70 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         currentInputConnection?.commitText(suffix, 1)
     }
 
-    /** Show the model's completion suffix as composing text after the typed word. */
-    private fun maybeSuggest(typed: String, connection: InputConnection) {
-        if (!suggestionsEnabled() || typed.length != 1) return
-        if (typed[0].lowercaseChar() !in 'a'..'z') return
-        val context = connection.getTextBeforeCursor(200, 0)?.toString() ?: return
-        val suffix = autoCorrect?.completeWord(context) ?: return
-        if (suffix.isEmpty()) return
-        connection.setComposingText(suffix, 1)
-        pendingSuffix = suffix
+    private fun invalidateAssists() {
+        assistGeneration++
+        hintsJob?.cancel()
+        hintsJob = null
+        typingAssistJob?.cancel()
+        typingAssistJob = null
     }
 
-    private fun updateHints(connection: InputConnection?) {
-        if (!settings.suggestions || settings.languageCode.substringBefore("-") != "en") {
+    /**
+     * Typing assists without blocking the input path:
+     *  - next-letter hints run on a dedicated single worker (one fast forward pass, in order);
+     *  - autocorrect precompute and word completion run after a short debounce on Dispatchers.Default,
+     *    so fast typing never pays for the 36 KB rollout and stale work is dropped by generation.
+     * Every result is applied on the main thread only when the generation and text context still match.
+     */
+    private fun scheduleAssists(connection: InputConnection, allowTypingAssist: Boolean) {
+        val gen = ++assistGeneration
+        hintsJob?.cancel()
+        hintsJob = null
+        typingAssistJob?.cancel()
+        typingAssistJob = null
+        val context = connection.getTextBeforeCursor(200, 0)?.toString()
+        if (context == null) {
             keyboard.setLetterHints(emptySet())
             return
         }
-        val context = connection?.getTextBeforeCursor(120, 0)?.toString()
-        val hints = if (context == null) emptySet() else autoCorrect?.topNextLetters(context)?.toSet() ?: emptySet()
-        keyboard.setLetterHints(hints)
+        val english = settings.languageCode.substringBefore("-") == "en"
+        val wantsHints = settings.suggestions && english
+        if (wantsHints) {
+            hintsJob = scope.launch(assistDispatcher) {
+                if (gen != assistGeneration) return@launch
+                val hints = autoCorrect?.topNextLetters(context.takeLast(120))?.toSet() ?: emptySet()
+                if (gen != assistGeneration) return@launch
+                withContext(Dispatchers.Main.immediate) {
+                    if (gen == assistGeneration) keyboard.setLetterHints(hints)
+                }
+            }
+        } else {
+            keyboard.setLetterHints(emptySet())
+        }
+        val wantsFix = allowTypingAssist && autocorrectEnabled()
+        val wantsSuggestion = allowTypingAssist && suggestionsEnabled()
+        if (!wantsFix && !wantsSuggestion) return
+        val fixContext = context.takeLast(160)
+        typingAssistJob = scope.launch(Dispatchers.Default) {
+            delay(TYPING_ASSIST_DEBOUNCE_MS)
+            if (gen != assistGeneration) return@launch
+            val engine = autoCorrect ?: return@launch
+            if (wantsFix) {
+                val fix = engine.fix(fixContext)
+                fixCache = FixCache(fixContext, fix)
+            }
+            if (!wantsSuggestion || gen != assistGeneration) return@launch
+            val suffix = engine.completeWord(context) ?: return@launch
+            if (suffix.isEmpty() || gen != assistGeneration) return@launch
+            withContext(Dispatchers.Main.immediate) {
+                if (gen != assistGeneration || pendingSuffix.isNotEmpty()) return@withContext
+                val current = currentInputConnection ?: return@withContext
+                if (current !== connection) return@withContext
+                if (current.getTextBeforeCursor(200, 0)?.toString() != context) return@withContext
+                current.setComposingText(suffix, 1)
+                pendingSuffix = suffix
+            }
+        }
     }
 
     private fun autocorrectEnabled(): Boolean =
@@ -309,7 +402,16 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         val connection = currentInputConnection ?: return
         val before = connection.getTextBeforeCursor(160, 0)?.toString() ?: return
         if (before.isEmpty() || before.last() == ' ') return
-        val corrected = autoCorrect?.fix(before) ?: return
+        // The same correction is usually already precomputed in the background while typing; the
+        // synchronous fallback keeps behaviour intact when the user outruns the assist worker.
+        val cached = fixCache
+        val corrected = if (cached != null && cached.context == before) {
+            cached.result
+        } else {
+            val computed = autoCorrect?.fix(before)
+            fixCache = FixCache(before, computed)
+            computed
+        } ?: return
         val typed = before.substringAfterLast(' ')
         if (corrected == typed) return
         connection.deleteSurroundingText(typed.length, 0)
@@ -331,16 +433,22 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         val index = options.indexOf(settings.languageCode)
         settings.updateLanguage(options[(index + 1) % options.size])
         refreshKeyboardLanguage()
+        updateAutoCaps(currentInputConnection)
     }
 
     override fun onPaste() {
         cancelSuggestion()
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.primaryClip?.getItemAt(0)?.text?.let { currentInputConnection?.commitText(it, 1) }
+        clipboard.primaryClip?.getItemAt(0)?.text?.let { pasted ->
+            val connection = currentInputConnection
+            connection?.commitText(pasted, 1)
+            updateAutoCaps(connection)
+        }
     }
 
     override fun onCursor(left: Boolean) {
         sendKey(if (left) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+        updateAutoCaps(currentInputConnection)
     }
 
     override fun onToggleKeyboard() {
@@ -380,6 +488,15 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         }
         val separator = if (connection.getTextBeforeCursor(1, 0)?.lastOrNull()?.isWhitespace() == false) " " else ""
         connection.commitText(separator + text + " ", 1)
+        updateAutoCaps(connection)
+    }
+
+    /** Keeps the keyboard's auto-shift indicator in sync with the text before the cursor. */
+    private fun updateAutoCaps(connection: InputConnection?) {
+        if (!::keyboard.isInitialized) return
+        val expected = settings.autoCapitalize && connection != null &&
+            AutoCaps.isSentenceStart(connection.getTextBeforeCursor(4, 0)?.toString().orEmpty())
+        keyboard.setAutoCaps(expected)
     }
 
     private fun ensureLanguage() {
@@ -392,6 +509,9 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         .flatMap { it.languages }
         .map { it.code }
         .distinct()
+        // The dedicated `en` pack and the older `en-ru-uk` pack both cover English; expose only the
+        // new model's en-US entry so the language key cycles between distinct languages.
+        .let { codes -> if ("en-US" in codes) codes.filter { it != "en" } else codes }
 
     private fun refreshKeyboardLanguage() {
         if (::keyboard.isInitialized) keyboard.refreshLayout(settings.languageCode)
@@ -401,7 +521,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         if (!settings.haptics) return
         val now = SystemClock.uptimeMillis()
         if (now - lastHaptic > 250) {
-            keyboard.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            if (::keyboard.isInitialized) keyboard.hapticTick()
             lastHaptic = now
         }
     }
@@ -409,5 +529,9 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     private fun sendKey(keyCode: Int) {
         currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    }
+
+    private companion object {
+        const val TYPING_ASSIST_DEBOUNCE_MS = 55L
     }
 }

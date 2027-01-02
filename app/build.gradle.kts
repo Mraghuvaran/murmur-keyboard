@@ -64,8 +64,8 @@ android {
         applicationId = "app.murmur.voice"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 10
+        versionName = "1.0.9"
         ndkVersion = "28.2.13676358"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // AGP rejects ndk.abiFilters together with splits.abi filters, so the

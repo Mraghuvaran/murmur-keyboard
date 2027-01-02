@@ -3,6 +3,7 @@ package app.murmur.voice.autocorrect
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Port of the keyboard's word-fix rules from makes-sense/keyboard-36kb (Apache-2.0),
@@ -14,7 +15,12 @@ import kotlin.math.ln
  */
 class AutocorrectEngine(modelBytes: ByteArray, wordsText: String) {
     private val lm = MakesSenseLm.parse(modelBytes)
-    private val words: MutableSet<String> = wordsText.split(Regex("\\s+")).filter { it.isNotEmpty() }.toHashSet()
+    // Typing assists read the engine from background threads while undo can add a word on the main
+    // thread, so the word set is concurrent and the sorted view is safely published.
+    private val words: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply {
+        addAll(wordsText.split(Regex("\\s+")).filter { it.isNotEmpty() })
+    }
+    @Volatile
     private var sortedCache: List<String>? = null
 
     /** Adds a word the user insisted on (e.g. undid a correction) so it is never "fixed" again. */
