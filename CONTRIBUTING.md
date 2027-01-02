@@ -12,21 +12,35 @@ Thanks for helping make private, on-device voice typing better.
 
 ## Development setup
 
-Requirements: JDK 17, Android SDK 36, NDK r28, CMake 3.22.1, and Rust stable.
+Requirements: JDK 17, Android SDK 36, NDK r28, CMake 3.22.1, and Rust 1.85 (pinned by
+`rust-toolchain.toml`).
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat connectedDebugAndroidTest
+.\gradlew.bat :app:assembleRelease -PallowUnsignedRelease=true
 ```
 
+The last command is an explicit unsigned release smoke build (R8 + ABI splits, never
+published). Plain `assembleRelease`/`bundleRelease` require a signing configuration or
+they fail fast. CI runs the unit tests, lint, the debug build, that release smoke build,
+and an advisory emulator instrumentation job; see `README.md`.
+
 The prebuilt TinyASR static libraries are included for all supported ABIs. The
-corresponding source is vendored in `third_party/tinyasr`. To rebuild the native
-libraries after changing that source, run:
+corresponding source is vendored in `third_party/tinyasr`, pinned at the upstream commit
+recorded in `third_party/tinyasr.UPSTREAM`, and the archives are verified against
+`third_party/tinyasr/SHA256SUMS` (`sha256sum -c third_party/tinyasr/SHA256SUMS` from the
+repository root). To rebuild the native libraries after changing that source, run:
 
 ```powershell
 .\scripts\build_native.ps1
 ```
+
+The script uses the toolchain pinned by `rust-toolchain.toml` and `cargo build --locked`.
+When updating the vendored engine, update `third_party/tinyasr.UPSTREAM` and regenerate
+`third_party/tinyasr/SHA256SUMS` with the new archives. Rebuilds are functionally
+equivalent but not guaranteed byte-identical across rustc/linker versions.
 
 ## Pull requests
 
@@ -36,8 +50,10 @@ libraries after changing that source, run:
 4. Add or update tests for behavior changes.
 5. Do not include signing keys, credentials, local paths, model downloads, logs, or
    screenshots containing personal information.
-6. Confirm `testDebugUnitTest` and `lintDebug` pass, and run instrumentation tests
-   when changing the IME, JNI, model handling, or setup flow.
+6. Confirm `testDebugUnitTest`, `lintDebug`, `assembleDebug` and
+   `assembleRelease -PallowUnsignedRelease=true` pass, and run instrumentation tests
+   when changing the IME, JNI, model handling, or setup flow. The CI emulator job for
+   instrumentation tests is advisory for now, so do not rely on it as a gate.
 
 By submitting a contribution, you agree that it may be distributed under the
 project's GPL-3.0-or-later license.

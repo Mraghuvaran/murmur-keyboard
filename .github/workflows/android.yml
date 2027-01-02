@@ -1,16 +1,76 @@
 name: Android checks
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main, master]
 
 permissions:
   contents: read
 
+# A new push to the same PR/branch cancels the previous check run.
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Unit tests, lint and builds
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android build tools
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Verify prebuilt native checksums
+        run: sha256sum -c third_party/tinyasr/SHA256SUMS
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Android lint
+        run: ./gradlew lintDebug --stacktrace
+      - name: Build debug APK (universal, emulator-ready)
+        run: ./gradlew assembleDebug --stacktrace
+      - name: R8 release smoke build (unsigned, never published)
+        run: ./gradlew assembleRelease -PallowUnsignedRelease=true --stacktrace
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            app/build/reports/lint-results-debug.txt
+            app/build/reports/lint-results-debug.html
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+            app/build/outputs/mapping/release/mapping.txt
+            app/build/outputs/mapping/release/usage.txt
+          if-no-files-found: warn
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: murmur-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  instrumentation:
+    name: Instrumentation tests (advisory)
+    # The emulator job exercises SetupUiTest and NativeEngineTest (JNI + bundled model
+    # unpack). It is new and emulator-dependent, so it is advisory until it has a
+    # stable track record: keep it visible, but do not block merges on it. Remove
+    # `continue-on-error` once it is reliably green.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,18 +80,31 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install native build tools
-        run: sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Install Android build tools
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: Cache Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest
-      - name: Android lint
-        run: ./gradlew lintDebug
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
-      - name: Upload APK
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run instrumentation tests on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: ./gradlew connectedDebugAndroidTest --stacktrace
+      - name: Upload instrumentation reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: murmur-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: instrumentation-reports
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: warn

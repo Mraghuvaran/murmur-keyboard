@@ -1,0 +1,24 @@
+# Provenance of the vendored TinyASR engine source in third_party/tinyasr.
+# Machine-readable key=value lines (parsed by scripts and release checks).
+upstream_repository=https://github.com/dkaraush/tinyasr
+upstream_commit=39021c5372df3d311c9968583c60331e03ab097b
+upstream_commit_date=2026-12-23T14:43:21+04:00
+upstream_commit_author=dkaraush <dkaraush@gmail.com>
+upstream_commit_subject=disallow passing multiple or none languages to tinyasr, forces to detect via tinylid
+upstream_api_version=10
+license=GPL-3.0-or-later
+license_file=third_party/tinyasr/LICENSE
+vendored_path=third_party/tinyasr
+prebuilt_archives=app/src/main/cpp/tinyasr/arm64-v8a/libtinyasr.a,app/src/main/cpp/tinyasr/armeabi-v7a/libtinyasr.a,app/src/main/cpp/tinyasr/x86_64/libtinyasr.a
+prebuilt_checksums=third_party/tinyasr/SHA256SUMS
+rebuild_script=scripts/build_native.ps1
+rust_toolchain_file=rust-toolchain.toml
+
+# The three prebuilt archives are built from this source for the Android targets
+# with `cargo build --release --target <triple> --features c-api --locked` and
+# copied by scripts/copy_native.ps1. third_party/tinyasr/SHA256SUMS pins the
+# checked-in bytes; verify from the repository root with:
+#   sha256sum -c third_party/tinyasr/SHA256SUMS
+# A rebuild with a different rustc/linker is functionally equivalent but is not
+# guaranteed to be byte-identical, so CI verifies the checked-in checksums
+# rather than requiring a byte-reproducible rebuild.

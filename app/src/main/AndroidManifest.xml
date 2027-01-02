@@ -30,7 +30,6 @@
             android:name=".keyboard.MurmurInputMethodService"
             android:exported="true"
             android:label="@string/ime_label"
-            android:process=":ime"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />

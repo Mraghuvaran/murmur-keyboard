@@ -31,6 +31,10 @@
     <string name="section_make_it_yours">Під себе</string>
     <string name="pref_haptics_title">Вібрація</string>
     <string name="pref_haptics_body">Легкий відгук для кожної клавіші</string>
+    <string name="pref_sounds_title">Звуки клавіш</string>
+    <string name="pref_sounds_body">М\'який клік для кожної клавіші</string>
+    <string name="pref_rainbow_title">Райдужні натискання</string>
+    <string name="pref_rainbow_body">Кольорове світіння під кожним натисканням</string>
     <string name="pref_number_title">Рядок цифр</string>
     <string name="pref_number_body">Цифри завжди під рукою</string>
     <string name="pref_large_title">Великі клавіші</string>
@@ -99,6 +103,13 @@
     <string name="about_licenses_title">Подяки та ліцензії</string>
     <string name="about_licenses_body">TinyASR (GPL-3.0+) · Silero VAD (MIT) · Instrument Serif і Inter (OFL-1.1) · makes-sense keyboard-36kb (Apache-2.0) · AndroidX, Compose, Kotlin, OkHttp (Apache-2.0 / MIT). Повні відомості наведено у файлі THIRD_PARTY_NOTICES.md.</string>
 
+    <!-- Diagnostics -->
+    <string name="about_diag_title">Діагностика</string>
+    <string name="about_diag_body">Скопіюйте приватний журнал останніх помилок із пам’яті — без тексту, аудіо чи голосових даних.</string>
+    <string name="about_diag_action">Скопіювати діагностику</string>
+    <string name="toast_diag_copied">Діагностику скопійовано</string>
+    <string name="toast_diag_failed">Не вдалося скопіювати діагностику</string>
+
     <!-- Service toasts -->
     <string name="toast_install_language">Встановіть іншу мову в налаштуваннях Murmur</string>
 
@@ -116,6 +127,8 @@
     <string name="kb_pill_type">Текст</string>
     <string name="kb_pill_paste">Вставити</string>
     <string name="kb_key_space">Пробіл</string>
+    <string name="kb_key_comma">Кома</string>
+    <string name="kb_key_period">Крапка</string>
     <string name="kb_key_backspace">Видалити</string>
     <string name="kb_key_enter">Введення</string>
     <string name="kb_key_shift">Shift</string>

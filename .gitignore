@@ -8,6 +8,14 @@ local.properties
 app/models/
 model-reference/
 tinyasr-native/
+# Expanded copies of the gzipped model assets in app/src/main/assets/models/.
+# The repo stores only the .gz files; ModelRepository.unpackAsset() expands them
+# into app filesDir at runtime. If you expand them locally for testing, never
+# commit the results: they would add ~41 MB of duplicates to the APK and repo.
+app/src/main/assets/models/*.tzf
+app/src/main/assets/models/*.onnx
+app/src/main/assets/models/*.tpar
+app/src/main/assets/models/*.part
 rustup-init.exe
 .gradle-dist/
 gradle.zip
@@ -36,3 +44,7 @@ key.properties
 *.tmp
 *.bak
 .DS_Store
+# Local release signing material (keystore + credentials are never committed).
+.signing/
+# Staged sideload/release artifacts produced by local builds and the release workflow.
+dist/

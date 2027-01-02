@@ -30,4 +30,28 @@ class NativeEngineTest {
             models.release()
         }
     }
+
+    @Test
+    fun sessionAcceptsPushOnlyBeforeFinishAndFinishIsIdempotent() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val models = (context.applicationContext as MurmurApp).container.models
+        models.initialize()
+        // Pinned like a dictation does: a pinned handle must survive release() until the pin is dropped.
+        val handle = models.acquire("en-ru-uk")
+        assertTrue(handle != 0L)
+        val session = TinyAsrBridge.nativeNewSession(handle, "en", 1)
+        assertTrue(session != 0L)
+        try {
+            TinyAsrBridge.nativePush(session, FloatArray(1_600))
+            val firstFinish = TinyAsrBridge.nativeFinish(session)
+            assertTrue(firstFinish.startsWith("["))
+            // After finish the session is final: later pushes and finishes report no events (tinyasr session.rs).
+            assertEquals("[]", TinyAsrBridge.nativePush(session, FloatArray(1_600)))
+            assertEquals("[]", TinyAsrBridge.nativeFinish(session))
+        } finally {
+            TinyAsrBridge.nativeFreeSession(session)
+            models.releaseHandle(handle)
+            models.release()
+        }
+    }
 }

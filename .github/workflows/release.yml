@@ -4,15 +4,25 @@ on:
   push:
     tags: ['v*']
 
+# Workflow-level token is read-only. Only the publish job gets contents: write.
 permissions:
-  contents: write
+  contents: read
+
+# Tag pushes are serialized; a release is never cancelled halfway through publishing.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  release:
+  build:
+    name: Build signed release
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
+      - uses: gradle/actions/wrapper-validation@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -20,26 +30,215 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install native build tools
-        run: sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Install Android build tools
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: Cache Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests, lint and builds
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease bundleRelease
-      - name: Prepare artifacts
+      - name: Verify prebuilt native checksums
+        run: sha256sum -c third_party/tinyasr/SHA256SUMS
+      - name: Check tag matches Gradle versionName
         run: |
-          mkdir -p dist
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          GRADLE_VERSION="$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"$/\1/p' app/build.gradle.kts | head -n 1)"
+          echo "tag=${TAG_VERSION} gradle=${GRADLE_VERSION}"
+          if [ "$TAG_VERSION" != "$GRADLE_VERSION" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match versionName \"${GRADLE_VERSION}\" in app/build.gradle.kts. Bump versionCode/versionName and re-tag."
+            exit 1
+          fi
+      - name: Configure release signing
+        env:
+          MURMUR_KEYSTORE_BASE64: ${{ secrets.MURMUR_KEYSTORE_BASE64 }}
+          MURMUR_STORE_PASSWORD: ${{ secrets.MURMUR_STORE_PASSWORD }}
+          MURMUR_KEY_ALIAS: ${{ secrets.MURMUR_KEY_ALIAS }}
+          MURMUR_KEY_PASSWORD: ${{ secrets.MURMUR_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MURMUR_KEYSTORE_BASE64:-}" ] || [ -z "${MURMUR_STORE_PASSWORD:-}" ] || [ -z "${MURMUR_KEY_ALIAS:-}" ] || [ -z "${MURMUR_KEY_PASSWORD:-}" ]; then
+            echo "::error::Release signing secrets are not configured. Add MURMUR_KEYSTORE_BASE64, MURMUR_STORE_PASSWORD, MURMUR_KEY_ALIAS and MURMUR_KEY_PASSWORD to the repository secrets (see RELEASE_CHECKLIST.md). Unsigned artifacts are never published."
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/murmur-upload.jks"
+          printf '%s' "$MURMUR_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          if ! keytool -list -keystore "$KEYSTORE" -storepass "$MURMUR_STORE_PASSWORD" -alias "$MURMUR_KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::Could not unlock the keystore with MURMUR_STORE_PASSWORD / MURMUR_KEY_ALIAS."
+            exit 1
+          fi
+          {
+            echo "MURMUR_STORE_FILE=$KEYSTORE"
+            echo "MURMUR_STORE_PASSWORD=$MURMUR_STORE_PASSWORD"
+            echo "MURMUR_KEY_ALIAS=$MURMUR_KEY_ALIAS"
+            echo "MURMUR_KEY_PASSWORD=$MURMUR_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Unit tests and lint
+        run: ./gradlew testDebugUnitTest lintDebug --stacktrace
+      - name: Build debug (sideload) APK
+        run: ./gradlew assembleDebug
+      - name: Build signed release APKs and AAB
+        run: ./gradlew assembleRelease bundleRelease --stacktrace
+      - name: Stage, verify and checksum artifacts
+        run: |
+          set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/murmur-keyboard-v${VERSION}-sideload-debug.apk"
-          cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/murmur-keyboard-v${VERSION}-release-unsigned.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "dist/murmur-keyboard-v${VERSION}.aab"
-          (cd dist && sha256sum * > SHA256SUMS.txt)
+          DIST="dist"
+          rm -rf "$DIST"
+          mkdir -p "$DIST"
+
+          # Debug-signed sideload APK (applicationId app.murmur.voice.debug).
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$DEBUG_APK" ]; then
+            echo "::error::Missing debug APK at $DEBUG_APK"
+            exit 1
+          fi
+          cp "$DEBUG_APK" "$DIST/murmur-keyboard-v${VERSION}-sideload-debug.apk"
+
+          # Release APK(s): per-ABI splits (app-<abi>-release.apk) or a single universal
+          # APK (app-release.apk). Every one must carry a valid signature.
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          echo "apksigner: $APKSIGNER"
+          shopt -s nullglob
+          RELEASE_APKS=(app/build/outputs/apk/release/*.apk)
+          shopt -u nullglob
+          if [ "${#RELEASE_APKS[@]}" -eq 0 ]; then
+            echo "::error::No release APK was produced"
+            exit 1
+          fi
+          for apk in "${RELEASE_APKS[@]}"; do
+            base="$(basename "$apk")"
+            case "$base" in
+              *unsigned*)
+                echo "::error::${base} is unsigned; refusing to stage or publish it"
+                exit 1
+                ;;
+            esac
+            echo "Verifying signature of ${apk}"
+            "$APKSIGNER" verify --print-certs "$apk"
+            if [[ "$base" == app-*-release.apk ]]; then
+              abi="${base#app-}"
+              abi="${abi%-release.apk}"
+              cp "$apk" "$DIST/murmur-keyboard-v${VERSION}-${abi}.apk"
+            else
+              cp "$apk" "$DIST/murmur-keyboard-v${VERSION}.apk"
+            fi
+          done
+
+          # Bundle sanity: jar-signed, base module present, all three ABIs bundled.
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$AAB" ]; then
+            echo "::error::Missing release bundle at $AAB"
+            exit 1
+          fi
+          if ! jarsigner -verify "$AAB" > "$RUNNER_TEMP/jarsigner-aab.txt" 2>&1 || ! grep -q "jar verified" "$RUNNER_TEMP/jarsigner-aab.txt"; then
+            cat "$RUNNER_TEMP/jarsigner-aab.txt" || true
+            echo "::error::Release AAB failed signature verification"
+            exit 1
+          fi
+          unzip -l "$AAB" | grep -q "base/manifest/AndroidManifest.xml"
+          unzip -l "$AAB" | grep -q "base/dex/classes.dex"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -l "$AAB" | grep -q "base/lib/${abi}/libmurmur.so" || {
+              echo "::error::Release AAB is missing base/lib/${abi}/libmurmur.so"
+              exit 1
+            }
+          done
+          cp "$AAB" "$DIST/murmur-keyboard-v${VERSION}.aab"
+
+          # Deobfuscation map and native symbols (needed for Play crash reports).
+          MAPPING="app/build/outputs/mapping/release/mapping.txt"
+          if [ ! -f "$MAPPING" ]; then
+            echo "::error::Missing R8 mapping at $MAPPING"
+            exit 1
+          fi
+          cp "$MAPPING" "$DIST/murmur-keyboard-v${VERSION}-mapping.txt"
+          SYMBOLS="app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip"
+          if [ -f "$SYMBOLS" ]; then
+            cp "$SYMBOLS" "$DIST/murmur-keyboard-v${VERSION}-native-debug-symbols.zip"
+          else
+            echo "::warning::native-debug-symbols.zip was not produced; continuing without it"
+          fi
+
+          (cd "$DIST" && sha256sum * > SHA256SUMS.txt)
+          ls -l "$DIST"
+          cat "$DIST/SHA256SUMS.txt"
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dist
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-dist
+          path: dist
+      - name: Guard against unsigned assets
+        run: |
+          set -euo pipefail
+          ls -l dist
+          if ls dist/*unsigned* > /dev/null 2>&1; then
+            echo "::error::Unsigned artifact staged; refusing to publish."
+            exit 1
+          fi
+      - name: Extract release notes from CHANGELOG
+        id: notes
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          BODY="$RUNNER_TEMP/changelog-section.md"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > "$BODY"
+          if [ "$(wc -l < "$BODY")" -lt 3 ]; then
+            echo "::warning::No CHANGELOG section found for v${VERSION}; falling back to generated release notes."
+            echo "mode=generate" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "## What's new in ${GITHUB_REF_NAME}"
+            echo
+            cat "$BODY"
+            echo
+            echo "## Artifacts"
+            echo
+            echo "- Per-ABI signed release APKs for sideloading: \`murmur-keyboard-v${VERSION}-<abi>.apk\`"
+            echo "- Signed Android App Bundle for Google Play: \`murmur-keyboard-v${VERSION}.aab\`"
+            echo "- Debug-signed sideload APK (\`app.murmur.voice.debug\`): \`murmur-keyboard-v${VERSION}-sideload-debug.apk\`"
+            echo "- R8 deobfuscation map and native debug symbols"
+            echo "- \`SHA256SUMS.txt\` for every asset"
+            echo
+            echo "Signed by the Murmur upload key; verified with \`apksigner verify --print-certs\` in CI."
+          } > "$NOTES"
+          echo "mode=file" >> "$GITHUB_OUTPUT"
+          cat "$NOTES"
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+          set -euo pipefail
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          elif [ "${{ steps.notes.outputs.mode }}" = "file" ]; then
+            gh release create "$GITHUB_REF_NAME" --title "Murmur Keyboard ${GITHUB_REF_NAME}" --notes-file "$NOTES" dist/*
           else
             gh release create "$GITHUB_REF_NAME" --title "Murmur Keyboard ${GITHUB_REF_NAME}" --generate-notes dist/*
           fi
+          gh release view "$GITHUB_REF_NAME" --json url,assets --jq '.url, (.assets[].name)'

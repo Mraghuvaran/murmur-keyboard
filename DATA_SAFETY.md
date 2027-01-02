@@ -1,7 +1,7 @@
 # Google Play Data Safety answers
 
-These answers describe Murmur Keyboard version 1.0.0. Re-check them whenever data
-handling changes or a dependency is added.
+These answers describe Murmur Keyboard version 1.0.4 (`app.murmur.voice`).
+Re-check them whenever data handling changes or a dependency is added.
 
 ## Summary answers
 
@@ -17,7 +17,7 @@ handling changes or a dependency is added.
 | --- | --- | --- | --- | --- |
 | Microphone audio | No | No | Yes | Processed locally and temporarily cached during dictation; never uploaded |
 | Voice recordings or transcripts | No | No | Yes | No transcript history; text goes directly to the active input field |
-| Clipboard contents | No | No | Yes | Read only after an explicit Paste action and inserted into the active field |
+| Clipboard contents | No | No | Yes | Read only when the user taps **Paste**, then inserted into the active field. Murmur writes to the clipboard only when the user taps **Copy UPI ID** in the About tab; that copies the app's own donation ID, not user data. |
 | App preferences | No | No | No | Stored locally in private app preferences |
 | Language-pack choice | No | No | No | Stored locally |
 | IP address / network request metadata | No app collection | No app sharing | Yes | Optional model downloads are ordinary HTTPS requests to Hugging Face |
@@ -55,5 +55,6 @@ submission.
 - [ ] Confirm no analytics, advertising, or crash-reporting SDK has been added.
 - [ ] Confirm audio is still processed only on-device.
 - [ ] Confirm temporary WAV files are deleted after recognition or cancellation.
+- [ ] Confirm clipboard writes remain limited to the app's own donation UPI ID on an explicit Copy action (currently in the About tab) and stay disclosed in `PRIVACY_POLICY.md`.
 - [ ] Confirm any new SDK or network endpoint is reflected in this document.
 - [ ] Confirm the published privacy-policy URL is reachable without a login.

@@ -31,6 +31,10 @@
     <string name="section_make_it_yours">Make it yours</string>
     <string name="pref_haptics_title">Haptic feedback</string>
     <string name="pref_haptics_body">Subtle confirmation for every key</string>
+    <string name="pref_sounds_title">Key sounds</string>
+    <string name="pref_sounds_body">Soft click on every key</string>
+    <string name="pref_rainbow_title">Rainbow taps</string>
+    <string name="pref_rainbow_body">Colourful glow under every tap</string>
     <string name="pref_number_title">Number row</string>
     <string name="pref_number_body">Keep digits within easy reach</string>
     <string name="pref_large_title">Larger keys</string>
@@ -99,6 +103,13 @@
     <string name="about_licenses_title">Credits &amp; licenses</string>
     <string name="about_licenses_body">TinyASR (GPL-3.0+) · Silero VAD (MIT) · Instrument Serif &amp; Inter (OFL-1.1) · makes-sense keyboard-36kb (Apache-2.0) · AndroidX, Compose, Kotlin, OkHttp (Apache-2.0 / MIT). Full notices ship with the source in THIRD_PARTY_NOTICES.md.</string>
 
+    <!-- Diagnostics -->
+    <string name="about_diag_title">Diagnostics</string>
+    <string name="about_diag_body">Copy a private, in-memory log of the last errors — no text, audio, or voice data.</string>
+    <string name="about_diag_action">Copy diagnostics</string>
+    <string name="toast_diag_copied">Diagnostics copied</string>
+    <string name="toast_diag_failed">Could not copy diagnostics</string>
+
     <!-- Service toasts -->
     <string name="toast_install_language">Install another language in Murmur settings</string>
 
@@ -116,6 +127,8 @@
     <string name="kb_pill_type">Type</string>
     <string name="kb_pill_paste">Paste</string>
     <string name="kb_key_space">Space</string>
+    <string name="kb_key_comma">Comma</string>
+    <string name="kb_key_period">Period</string>
     <string name="kb_key_backspace">Backspace</string>
     <string name="kb_key_enter">Enter</string>
     <string name="kb_key_shift">Shift</string>

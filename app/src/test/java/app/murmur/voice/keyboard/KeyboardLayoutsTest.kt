@@ -23,6 +23,20 @@ class KeyboardLayoutsTest {
     }
 
     @Test
+    fun samsungStyleBottomRowHasSymbolsGlobePunctuationAndVoice() {
+        val bottom = KeyboardLayouts.rows(KeyboardMode.LETTERS, "en", true).last()
+        assertEquals(listOf("!#1", "globe", ",", "space", ".", "◉", "↵"), bottom.map { it.label })
+        assertEquals(
+            listOf(",", "."),
+            bottom.filter { it.action == Key.Action.TEXT }.map { it.output },
+        )
+        assertTrue(bottom.any { it.action == Key.Action.LANGUAGE })
+        assertTrue(bottom.any { it.action == Key.Action.SYMBOLS })
+        assertTrue(bottom.any { it.action == Key.Action.VOICE })
+        assertTrue(bottom.any { it.action == Key.Action.ENTER })
+    }
+
+    @Test
     fun symbolsRemainTypedKeys() {
         val rows = KeyboardLayouts.rows(KeyboardMode.SYMBOLS, "en", false)
         assertEquals("1", rows.first().first().output)
@@ -37,6 +51,13 @@ class KeyboardLayoutsTest {
         val rows = KeyboardLayouts.rows(KeyboardMode.SYMBOLS_2, "en", false)
         assertTrue(rows.any { row -> row.any { it.label == "123" } })
         assertTrue(rows.last().any { it.action == Key.Action.SPACE })
+    }
+
+    @Test
+    fun voiceKeyNeedsDeliberateHoldSoSpaceTapsCannotFlipMode() {
+        assertTrue(Key.Action.VOICE.let { Key("◉", action = it).requiresLongPress })
+        assertTrue(!Key("space", output = " ", action = Key.Action.SPACE).requiresLongPress)
+        assertTrue(!Key("a").requiresLongPress)
     }
 
     @Test

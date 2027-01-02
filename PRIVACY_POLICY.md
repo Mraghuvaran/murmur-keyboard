@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Effective date:** December 28, 2026
+**Effective date:** January 1, 2027
 
 **App:** Murmur Keyboard (`app.murmur.voice`)
 
@@ -29,6 +29,11 @@ Murmur does not keep a transcript history.
 
 Murmur reads the clipboard only when you tap **Paste**. Clipboard contents are
 inserted into the active input field and are not stored by Murmur.
+
+Murmur writes to the clipboard only when you tap **Copy UPI ID** in the About
+tab. That writes the app's own donation ID (`raghuvaranchowdary1@ybl`) to the
+clipboard; it never copies your text or any other app's clipboard contents, and
+nothing about the clipboard is stored or transmitted.
 
 ### App settings
 
@@ -87,10 +92,12 @@ date above identifies this version.
 
 ## Contact
 
-Use the GitHub repository's issue tracker for non-sensitive privacy questions. Do
-not post personal data in public issues. For sensitive reports, use GitHub's
-private vulnerability reporting:
+Use the GitHub repository's issue tracker for non-sensitive privacy and support
+questions: https://github.com/Mraghuvaran/murmur-keyboard/issues. Do not post
+personal data in public issues. For sensitive reports, use GitHub's private
+vulnerability reporting:
 https://github.com/Mraghuvaran/murmur-keyboard/security/advisories/new
 
-Before Google Play publication, the maintainer must also add a monitored support
-email address here.
+No dedicated support email address is published yet. If the maintainer adds a
+monitored address, it will be listed here (and in the Play listing) together with
+the other contact channels above.

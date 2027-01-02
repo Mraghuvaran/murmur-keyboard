@@ -10,6 +10,12 @@ data class Key(
     val repeatable: Boolean = false,
 ) {
     enum class Action { TEXT, SHIFT, BACKSPACE, ENTER, SPACE, SYMBOLS, EMOJI, LANGUAGE, SETTINGS, MIC, PASTE, LEFT, RIGHT, VOICE }
+
+    /**
+     * Actions that must be held rather than tapped. Leaving typed mode sits right beside the
+     * spacebar, so a stray tap there must never be able to flip the keyboard back to voice.
+     */
+    val requiresLongPress: Boolean get() = action == Action.VOICE
 }
 
 object KeyboardLayouts {
@@ -25,12 +31,17 @@ object KeyboardLayouts {
             listOf(Key("⇧", action = Key.Action.SHIFT, weight = 1.5f)) +
                 letters[2].map { Key(it.toString()) } +
                 listOf(Key("⌫", action = Key.Action.BACKSPACE, weight = 1.5f, repeatable = true)),
-            listOf(Key("123", action = Key.Action.SYMBOLS, weight = 1.3f)) +
-                listOf(Key("☺", action = Key.Action.EMOJI, weight = 1.0f)) +
-                listOf(Key("space", output = " ", action = Key.Action.SPACE, weight = 4.0f)) +
-                listOf(Key("◉", action = Key.Action.VOICE, weight = 1.0f)) +
-                listOf(Key("en", action = Key.Action.LANGUAGE, weight = 1.0f)) +
-                listOf(Key("↵", action = Key.Action.ENTER, weight = 1.7f)),
+            // Samsung-style bottom row: symbols, globe, comma, wide spacebar, period,
+            // the voice-canvas key and Enter. Emoji now lives in the keyboard toolbar.
+            listOf(
+                Key("!#1", action = Key.Action.SYMBOLS, weight = 1.25f),
+                Key("globe", action = Key.Action.LANGUAGE, weight = 1.1f),
+                Key(",", weight = 0.95f),
+                Key("space", output = " ", action = Key.Action.SPACE, weight = 3.7f),
+                Key(".", weight = 0.95f),
+                Key("◉", action = Key.Action.VOICE, weight = 1.05f),
+                Key("↵", action = Key.Action.ENTER, weight = 1.4f),
+            ),
         )
         return rows
     }

@@ -2,6 +2,11 @@
 *.bat text eol=crlf
 *.jar binary
 *.a binary
+*.so binary
+*.aab binary
+*.mp4 binary
+*.ttf binary
+*.bin binary
 *.gz binary
 *.png binary
 *.onnx binary

@@ -5,10 +5,10 @@
 - [x] `icon-512.png` — 512 × 512 PNG, no alpha, exported from the launcher icon.
 - [x] `feature-graphic-1024x500.png` — 1024 × 500, no alpha, readable at small size.
 - [x] `logo.svg` — scalable vector source matching the adaptive launcher icon.
-- [ ] At least two phone screenshots, each 1080 × 1920 or another accepted 9:16 size.
-- [ ] Privacy-policy URL.
-- [ ] Support email.
-- [ ] Public source repository URL.
+- [x] At least two phone screenshots, each 1080 × 1920 or another accepted 9:16 size (four exist under `screenshots/`).
+- [x] Privacy-policy URL: https://github.com/Mraghuvaran/murmur-keyboard/blob/main/PRIVACY_POLICY.md
+- [x] Support / contact channel: https://github.com/Mraghuvaran/murmur-keyboard/issues — no support email is published; see the `TODO(play-listing)` note in `PLAY_STORE.md` if Play Console requires one.
+- [x] Public source repository URL: https://github.com/Mraghuvaran/murmur-keyboard
 
 ## Current screenshots
 

@@ -16,6 +16,8 @@ class KeyboardSettings(context: Context) {
     var typedPreferred by mutableStateOf(prefs.getBoolean("typed_preferred", false)); private set
     var autocorrect by mutableStateOf(prefs.getBoolean("autocorrect", true)); private set
     var suggestions by mutableStateOf(prefs.getBoolean("suggestions", true)); private set
+    var keySounds by mutableStateOf(prefs.getBoolean("key_sounds", true)); private set
+    var rainbowTaps by mutableStateOf(prefs.getBoolean("rainbow_taps", true)); private set
     var userWords: Set<String> by mutableStateOf(prefs.getStringSet("user_words", emptySet()) ?: emptySet()); private set
     var languageCode by mutableStateOf(prefs.getString("language", "en") ?: "en"); private set
 
@@ -27,6 +29,8 @@ class KeyboardSettings(context: Context) {
     fun updateTypedPreferred(value: Boolean) { prefs.edit { putBoolean("typed_preferred", value) }; typedPreferred = value }
     fun updateAutocorrect(value: Boolean) { prefs.edit { putBoolean("autocorrect", value) }; autocorrect = value }
     fun updateSuggestions(value: Boolean) { prefs.edit { putBoolean("suggestions", value) }; suggestions = value }
+    fun updateKeySounds(value: Boolean) { prefs.edit { putBoolean("key_sounds", value) }; keySounds = value }
+    fun updateRainbowTaps(value: Boolean) { prefs.edit { putBoolean("rainbow_taps", value) }; rainbowTaps = value }
     fun addUserWord(word: String) {
         val lower = word.lowercase()
         if (lower.length < 2) return
@@ -45,6 +49,8 @@ class KeyboardSettings(context: Context) {
         typedPreferred = prefs.getBoolean("typed_preferred", false)
         autocorrect = prefs.getBoolean("autocorrect", true)
         suggestions = prefs.getBoolean("suggestions", true)
+        keySounds = prefs.getBoolean("key_sounds", true)
+        rainbowTaps = prefs.getBoolean("rainbow_taps", true)
         userWords = prefs.getStringSet("user_words", emptySet()) ?: emptySet()
         languageCode = prefs.getString("language", "en") ?: "en"
     }

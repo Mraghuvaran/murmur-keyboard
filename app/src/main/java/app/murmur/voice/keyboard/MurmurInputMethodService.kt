@@ -15,31 +15,37 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.core.view.WindowCompat
+import app.murmur.voice.Diagnostics
 import app.murmur.voice.MainActivity
 import app.murmur.voice.MurmurApp
 import app.murmur.voice.PermissionActivity
 import app.murmur.voice.R
+import app.murmur.voice.asr.ModelGate
+import app.murmur.voice.asr.ModelLease
 import app.murmur.voice.asr.ModelRepository
 import app.murmur.voice.asr.Recorder
-import app.murmur.voice.asr.TinyAsrBridge
-import app.murmur.voice.asr.TranscriptEvents
-import app.murmur.voice.asr.TranscriptState
+import app.murmur.voice.asr.TinyAsrEngine
 import app.murmur.voice.autocorrect.AutocorrectEngine
 import app.murmur.voice.data.KeyboardSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
+
+private const val TAG = "MurmurIme"
 
 class MurmurInputMethodService : android.inputmethodservice.InputMethodService(), MurmurKeyboardView.Listener {
     private lateinit var settings: KeyboardSettings
     private lateinit var models: ModelRepository
     private lateinit var keyboard: MurmurKeyboardView
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val coroutineFailureHandler = CoroutineExceptionHandler { _, error ->
+        Diagnostics.log(TAG, "uncaught coroutine failure", error)
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + coroutineFailureHandler)
     private val recorder = Recorder()
     private val autoCorrect: AutocorrectEngine? by lazy {
         try {
@@ -48,34 +54,94 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
             AutocorrectEngine(model, words).also { engine ->
                 settings.userWords.forEach { engine.addUserWord(it) }
             }
-        } catch (_: Exception) {
+        } catch (t: Throwable) {
+            Diagnostics.log(TAG, "autocorrect model unavailable", t)
             null
         }
     }
-    private var session = 0L
-    private var recording = false
-    private var starting = false
-    private var stopRequested = false
-    private var finishing = false
-    private var transcript = TranscriptState()
-    private var recordingFile: File? = null
     private var lastHaptic = 0L
     private var pendingSuffix = ""
     private var lastCorrection: Triple<String, String, Long>? = null
+
+    /** Pins the installed model for one dictation (ref-counted in [ModelRepository], so it cannot be freed mid-session). */
+    private val modelGate = object : ModelGate {
+        override suspend fun acquire(language: String): ModelLease {
+            // The pack list only exists after initialization; await it instead of failing the first dictation.
+            models.initialize()
+            withContext(Dispatchers.Main.immediate) {
+                ensureLanguage()
+                refreshKeyboardLanguage()
+            }
+            val effective = settings.languageCode
+            val pack = models.packs.value.firstOrNull {
+                it.id in models.installed.value && it.languages.any { lang -> lang.code == effective }
+            } ?: error("Install this language pack in Murmur settings first.")
+            return ModelLease(models.acquire(pack.id), effective)
+        }
+
+        override fun release(handle: Long) = models.releaseHandle(handle)
+    }
+
+    /** Mirrors the controller's dictation state onto the keyboard view. Always called on the main thread. */
+    private val dictationUi = object : DictationUi {
+        override fun setDictation(preview: String, active: Boolean, processing: Boolean) {
+            if (::keyboard.isInitialized) keyboard.setDictation(preview, active, processing)
+        }
+
+        override fun amplitude(level: Float) {
+            if (::keyboard.isInitialized) keyboard.amplitude = level
+        }
+
+        override fun showError(message: String) {
+            if (::keyboard.isInitialized) keyboard.setDictation(message, false, false)
+            Toast.makeText(this@MurmurInputMethodService, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val dictation: DictationController by lazy {
+        DictationController(
+            engine = TinyAsrEngine,
+            recorder = recorder,
+            models = modelGate,
+            ui = dictationUi,
+            scope = scope,
+            ioDispatcher = Dispatchers.IO,
+            language = { settings.languageCode },
+            onCommit = ::commitDictation,
+            onHaptic = ::haptic,
+        )
+    }
 
     override fun onCreate() {
         super.onCreate()
         val container = (application as MurmurApp).container
         settings = container.settingsKeyboard
         models = container.models
-        scope.launch { models.initialize(); ensureLanguage(); refreshKeyboardLanguage() }
+        scope.launch {
+            try {
+                models.initialize()
+                ensureLanguage()
+                refreshKeyboardLanguage()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                // A broken asset or a full disk must not take the keyboard process down.
+                Diagnostics.log(TAG, "model initialization failed", t)
+            }
+        }
     }
 
     override fun onCreateInputView(): View {
         window?.window?.let { WindowCompat.setDecorFitsSystemWindows(it, true) }
         keyboard = MurmurKeyboardView(this, settings)
         keyboard.listener = this
+        // A recreated input view starts fresh; apply the persisted mode before it is shown so a
+        // view recreation can never silently fall back to the voice canvas.
+        if (settings.typedPreferred) keyboard.showKeyboard() else keyboard.showVoice()
         refreshKeyboardLanguage()
+        // ...and re-apply any dictation that is still running so the new view shows it (and stays in the same
+        // typed/voice mode: restoreUi only touches the dictation preview, never the mode).
+        dictation.restoreUi()
         return keyboard
     }
 
@@ -106,12 +172,24 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     override fun onFinishInput() {
         pendingSuffix = ""
         lastCorrection = null
-        cancelDictation()
+        dictation.cancel()
         super.onFinishInput()
     }
 
+    override fun onFinishInputView(finishingInput: Boolean) {
+        // Hiding the keyboard (app auto-hide on send, back gesture, another IME taking over) ends any dictation:
+        // the mic must not stay hot while the voice panel is not even visible.
+        dictation.cancel()
+        super.onFinishInputView(finishingInput)
+    }
+
+    override fun onWindowHidden() {
+        dictation.cancel()
+        super.onWindowHidden()
+    }
+
     override fun onDestroy() {
-        cancelDictation()
+        dictation.cancel()
         scope.cancel()
         super.onDestroy()
     }
@@ -281,106 +359,27 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onMicDown() {
-        if (recording || starting || finishing) return
+        if (dictation.state != DictationState.IDLE) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             startActivity(Intent(this, PermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        startDictation()
+        dictation.onMicDown()
     }
 
     override fun onMicUp() {
-        stopRequested = true
-        if (recording && !finishing) finishDictation()
+        dictation.onMicUp()
     }
 
-    private fun startDictation() {
-        starting = true
-        stopRequested = false
-        transcript = TranscriptState()
-        keyboard.setDictation("", true, false)
-        haptic()
-        scope.launch {
-            try {
-                ensureLanguage()
-                val language = settings.languageCode
-                val pack = models.packs.value.firstOrNull {
-                    it.id in models.installed.value && it.languages.any { lang -> lang.code == language }
-                } ?: error("Install this language pack in Murmur settings first.")
-                val model = withContext(Dispatchers.IO) { models.load(pack.id) }
-                if (stopRequested) {
-                    starting = false
-                    keyboard.setDictation("", false, false)
-                    return@launch
-                }
-                session = TinyAsrBridge.nativeNewSession(model, language, 4)
-                check(session != 0L)
-                val file = File(cacheDir, "dictation-${SystemClock.elapsedRealtime()}.wav")
-                recordingFile = file
-                recorder.start(
-                    file,
-                    onLevel = { level -> keyboard.post { keyboard.amplitude = level } },
-                    onAudio = { pcm ->
-                        val events = TinyAsrBridge.nativePush(session, pcm)
-                        val next = TranscriptEvents.apply(transcript, events)
-                        transcript = next
-                        keyboard.post { keyboard.setDictation(next.text, true, false) }
-                    },
-                    onError = { message -> keyboard.post { showError(message) } },
-                )
-                recording = true
-                starting = false
-            } catch (e: Exception) {
-                starting = false
-                showError(e.message ?: "Could not start dictation")
-            }
+    /** Commits a finished dictation at the cursor, exactly as before. Text is dropped (and logged) without a connection. */
+    private fun commitDictation(text: String) {
+        val connection = currentInputConnection
+        if (connection == null) {
+            Diagnostics.log(TAG, "dictation text dropped: no input connection")
+            return
         }
-    }
-
-    private fun finishDictation() {
-        finishing = true
-        keyboard.setDictation(transcript.text, true, true)
-        scope.launch {
-            val text = try {
-                withContext(Dispatchers.IO) {
-                    recorder.stop()
-                    val events = if (session != 0L) TinyAsrBridge.nativeFinish(session) else "[]"
-                    TranscriptEvents.apply(transcript, events).text.trim()
-                }
-            } catch (e: Exception) {
-                showError(e.message ?: "Could not finish dictation")
-                ""
-            } finally {
-                cleanupSession()
-            }
-            if (text.isNotBlank()) {
-                val connection = currentInputConnection
-                if (connection != null) {
-                    val separator = if (connection.getTextBeforeCursor(1, 0)?.lastOrNull()?.isWhitespace() == false) " " else ""
-                    connection.commitText(separator + text + " ", 1)
-                }
-                keyboard.postDelayed({ keyboard.setDictation("", false, false) }, 900)
-            } else keyboard.setDictation("", false, false)
-            finishing = false
-            haptic()
-        }
-    }
-
-    private fun cancelDictation() {
-        stopRequested = true
-        if (recording || starting) recorder.abort()
-        recording = false
-        starting = false
-        cleanupSession()
-        if (::keyboard.isInitialized) keyboard.setDictation("", false, false)
-    }
-
-    private fun cleanupSession() {
-        if (session != 0L) TinyAsrBridge.nativeFreeSession(session)
-        session = 0
-        recording = false
-        recordingFile?.delete()
-        recordingFile = null
+        val separator = if (connection.getTextBeforeCursor(1, 0)?.lastOrNull()?.isWhitespace() == false) " " else ""
+        connection.commitText(separator + text + " ", 1)
     }
 
     private fun ensureLanguage() {
@@ -396,14 +395,6 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
 
     private fun refreshKeyboardLanguage() {
         if (::keyboard.isInitialized) keyboard.refreshLayout(settings.languageCode)
-    }
-
-    private fun showError(message: String) {
-        keyboard.setDictation(message, false, false)
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-        cleanupSession()
-        starting = false
-        finishing = false
     }
 
     private fun haptic() {

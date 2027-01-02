@@ -138,6 +138,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // One entry per fresh launch: enough context for a copied log without spamming it.
+        if (savedInstanceState == null) Diagnostics.event("app opened")
         val darkBar = Ink.toArgb()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(darkBar),
@@ -377,6 +379,10 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 .background(Surface),
         ) {
             Preference(stringResource(R.string.pref_haptics_title), stringResource(R.string.pref_haptics_body), vm.settings.haptics) { vm.settings.updateHaptics(it) }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
+            Preference(stringResource(R.string.pref_sounds_title), stringResource(R.string.pref_sounds_body), vm.settings.keySounds) { vm.settings.updateKeySounds(it) }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
+            Preference(stringResource(R.string.pref_rainbow_title), stringResource(R.string.pref_rainbow_body), vm.settings.rainbowTaps) { vm.settings.updateRainbowTaps(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference(stringResource(R.string.pref_number_title), stringResource(R.string.pref_number_body), vm.settings.numberRow) { vm.settings.updateNumberRow(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
@@ -695,6 +701,8 @@ private fun AboutScreen() {
             )
         }
         Spacer(Modifier.height(14.dp))
+        DiagnosticsCard()
+        Spacer(Modifier.height(14.dp))
         SupportCard()
         Spacer(Modifier.height(28.dp))
     }
@@ -740,6 +748,69 @@ private fun PrivacyCard() {
 }
 
 private const val DONATION_UPI_ID = "raghuvaranchowdary1@ybl"
+
+@Composable
+private fun DiagnosticsCard() {
+    val context = LocalContext.current
+
+    fun copyDiagnostics() {
+        val snapshot = Diagnostics.snapshot()
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        if (clipboard != null) {
+            try {
+                clipboard.setPrimaryClip(ClipData.newPlainText("Murmur diagnostics", snapshot))
+                Toast.makeText(context, context.getString(R.string.toast_diag_copied), Toast.LENGTH_SHORT).show()
+                return
+            } catch (_: Throwable) {
+                // Fall through to the failure toast below.
+            }
+        }
+        Toast.makeText(context, context.getString(R.string.toast_diag_failed), Toast.LENGTH_SHORT).show()
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Surface)
+            .padding(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(LimeDark),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.ContentCopy, null, tint = Lime, modifier = Modifier.size(18.dp))
+            }
+            Text(
+                stringResource(R.string.about_diag_title),
+                Modifier.padding(start = 12.dp),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+            )
+        }
+        Text(
+            stringResource(R.string.about_diag_body),
+            Modifier.padding(top = 10.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Mist,
+        )
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = ::copyDiagnostics,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(containerColor = LimeDark, contentColor = Lime),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+        ) {
+            Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(7.dp))
+            Text(stringResource(R.string.about_diag_action), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
 
 @Composable
 private fun SupportCard() {

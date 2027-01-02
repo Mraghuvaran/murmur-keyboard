@@ -1,7 +1,8 @@
 # Google Play listing
 
-Replace bracketed placeholders before submission. Keep the listing aligned with the
-published privacy policy and the app's actual behavior.
+The privacy-policy and support URLs below point at the public repository and are
+live. The only open item is marked `TODO(play-listing)`. Keep the listing aligned
+with the published privacy policy and the app's actual behavior.
 
 ## App name
 
@@ -27,9 +28,10 @@ recognition preview. Switch to Type whenever you prefer a full QWERTY keyboard
 with numbers, symbols, emoji, cursor movement, and language switching.
 
 **Multilingual and offline**
-English, Russian, and Ukrainian are bundled. Add any of 38 downloadable model
-packs covering 81 language variants. Once installed, dictation works without a
-network connection.
+English, Russian, and Ukrainian are bundled in one pack. Add any of the 37
+additional downloadable model packs; 38 packs in total cover 81 language entries
+across 76 distinct languages and variants. Once installed, dictation works
+without a network connection.
 
 **Built around you**
 - Haptic feedback, optional number row, larger keys, and auto-capitalization.
@@ -38,8 +40,11 @@ network connection.
 - Free software licensed under GPL-3.0-or-later.
 
 **Open source**
-Murmur is built around Telegram's TinyASR engine. Source, licenses, and attribution
-are available at https://github.com/Mraghuvaran/murmur-keyboard.
+Murmur is built around the open-source TinyASR engine (upstream
+[`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr); model weights published
+by the TelegramMessenger organization on
+[Hugging Face](https://huggingface.co/TelegramMessenger/TinyASR)). Source, licenses,
+and attribution are available at https://github.com/Mraghuvaran/murmur-keyboard.
 
 ## Category and tags
 
@@ -49,8 +54,10 @@ are available at https://github.com/Mraghuvaran/murmur-keyboard.
 ## Contact and policy
 
 - **Website / source:** https://github.com/Mraghuvaran/murmur-keyboard
-- **Privacy policy:** [public HTTPS privacy-policy URL required]
-- **Support email:** [monitored support email required]
+- **Privacy policy:** https://github.com/Mraghuvaran/murmur-keyboard/blob/main/PRIVACY_POLICY.md
+- **Support / contact channel:** https://github.com/Mraghuvaran/murmur-keyboard/issues
+- **Security reports:** https://github.com/Mraghuvaran/murmur-keyboard/security/advisories/new
+- **Support email:** TODO(play-listing): no monitored support email exists yet. If Play Console requires an email in Contact details, add one the maintainer monitors, then list it here and in `PRIVACY_POLICY.md`. A public email is intentionally not invented.
 
 ## Content rating
 

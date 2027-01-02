@@ -11,7 +11,7 @@ I built murmur — a free, open-source Android keyboard that runs 100% on-device
 🎙 Hold to speak (offline TinyASR)
 ⌨ Ghost-completing smart typing
 🧠 36 KB autocorrect model
-🌍 81 languages
+🌍 81 language variants
 ☁️ No cloud, no account, no ads
 
 v1.0.3:
@@ -28,7 +28,7 @@ https://github.com/Mraghuvaran/murmur-keyboard
 https://github.com/Mraghuvaran/murmur-keyboard/releases/tag/v1.0.3
 
 ## Alt text (for accessibility)
-Vertical demo video on a dark ink background with lime accents. It opens with the serif "murmur." wordmark, the line "Private voice typing. On-device. Open source." and a badge "36 KB autocorrect · 81 languages · zero cloud". It then shows the app's setup screen with the voice keyboard open ("Hold the voice panel — TinyASR transcribes on-device, no cloud"), the typed keyboard with the field reading "See you tomorrow" (the "rrow" completion underlined) and lime hint dots on the next-letter keys, the Languages list with an Installed/About tab, and ends with "Available now — v1.0.3 · github.com/Mraghuvaran/murmur-keyboard".
+Vertical demo video on a dark ink background with lime accents. It opens with the serif "murmur." wordmark, the line "Private voice typing. On-device. Open source." and a badge "36 KB autocorrect · 81 language variants · zero cloud". It then shows the app's setup screen with the voice keyboard open ("Hold the voice panel — TinyASR transcribes on-device, no cloud"), the typed keyboard with the field reading "See you tomorrow" (the "rrow" completion underlined) and lime hint dots on the next-letter keys, the Languages list with an Installed/About tab, and ends with "Available now — v1.0.3 · github.com/Mraghuvaran/murmur-keyboard".
 
 ## Hashtags (optional, put in a reply so the main post stays clean)
 #Android #OpenSource #OnDeviceAI #Privacy #Kotlin

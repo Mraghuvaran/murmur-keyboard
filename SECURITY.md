@@ -31,7 +31,13 @@ Murmur's security boundary includes:
 - JNI lifecycle and native memory ownership.
 - Clipboard access after an explicit Paste action.
 - HTTPS language-pack downloads and SHA-256 integrity verification.
-- Release signing and source-distribution practices.
+- Release signing and source-distribution practices, including the tag-triggered release
+  workflow. Signing credentials (`MURMUR_KEYSTORE_BASE64`, `MURMUR_STORE_PASSWORD`,
+  `MURMUR_KEY_ALIAS`, `MURMUR_KEY_PASSWORD`) belong only in GitHub repository secrets
+  (or an untracked `local.properties` locally); the workflow refuses to publish unsigned
+  artifacts, verifies release APKs with `apksigner`, and never logs secret values.
+- The pinned native engine source (`third_party/tinyasr.UPSTREAM`) and the checked-in
+  prebuilt archives (`third_party/tinyasr/SHA256SUMS`) verified by CI.
 
 Google Play, Hugging Face, Android, and device vendors have their own security
 policies and are outside this project's control.

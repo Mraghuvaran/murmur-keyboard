@@ -2,6 +2,45 @@
 
 All notable changes to Murmur Keyboard are documented in this file.
 
+## [1.0.5] - 2027-01-02
+
+### Highlights
+- **Samsung-inspired typing keyboard.** The typed layout now uses soft charcoal-green keys with 12 dp rounded corners and wider 7 dp gaps, a circular icon toolbar, and a Samsung-style bottom row: `!#1`, globe, **comma**, wide spacebar, **period**, voice-canvas waveform, and Enter. Emoji moved from the bottom row into the toolbar (the old bottom-row language button is now the globe key), and the voice-canvas entry keeps its deliberate ~320 ms hold.
+- **Tap sounds.** Every typed key now plays a soft, original synthesized click whose pitch varies across the keyboard — slightly deeper for space, lighter for backspace. A new Setup → *Key sounds* switch (default on) controls it. This works even when the system touch-sound setting is off and falls back to the system key click while the sample first loads.
+- **Rainbow taps.** With Setup → *Rainbow taps* on (default), each press fills the key with a bright hue that drifts while you hold it and leaves a fading coloured halo/ripple behind; the key preview bubble matches the tap colour. The next letter, space, punctuation and Enter keys each get a different rainbow colour. Toggle off for the original lime press state.
+- **Typing comfort details:** larger key labels (20.5 sp, large mode 23 sp), comma/period keys reachable directly from the letters page, globe icon on the language key, TalkBack descriptions for comma and period, and settings strings translated in English, Russian, and Ukrainian.
+
+### Tests
+- Added a layout test asserting the new bottom row (`!#1`, globe, comma, space, period, voice, Enter) and updated the unit suite to **62 tests**.
+
+## [1.0.4] - 2027-01-01
+
+### Fixes
+- **Typed mode no longer drops back to the voice canvas.** Root cause: the keyboard service ran in a separate `:ime` process while settings lived in process-private `SharedPreferences`, so the main app's saves reset `typed_preferred` and the IME kept stale values. The IME now runs in the app process, and the persisted mode is applied whenever the input view is created or recreated.
+- **Leaving typed mode is now deliberate:** the `◉` voice-canvas key next to the spacebar requires a short hold (~320 ms) to switch back to voice; a stray tap no longer flips the keyboard. Long-press haptic feedback is shown when haptics are on.
+- **Dictation reliability:** all native recognizer calls for a dictation now run on one dedicated inference thread (`newSession → push… → finish → freeSession`), fed by a bounded queue, so `nativePush` can never race `nativeFinish`/`nativeFreeSession` and the capture thread never blocks on a decode.
+- **The microphone can no longer stay hot:** capture releases the `AudioRecord` on every exit path, reports negative `AudioRecord.read` error codes instead of busy-spinning, and dictation is cancelled when the keyboard window is hidden, input ends, or the service is destroyed.
+- **No more dead audio I/O:** the write-only WAV recording that was created and deleted for every dictation is gone from the capture path. Capture uses a 1-second ring buffer and a 6.4-second inference queue.
+- **Model handles are reference-counted:** a language pack (or downloaded model) cannot be freed while a dictation session still references it.
+- **View recreation mid-dictation** restores the dictation preview instead of leaving the keyboard in a stuck state.
+- **Holding the mic before the model is ready** now shows a preparing state, waits for model initialization instead of reporting a missing language pack, and produces no false "Install this language pack" error on first run.
+- **Uncaught errors no longer take down the keyboard:** coroutine failures are handled and logged, and `CancellationException` is no longer swallowed as a user-facing error.
+
+### Added
+- **Diagnostics tab action (About → Copy diagnostics):** logs errors and state transitions to Logcat and a bounded in-memory ring buffer, and copies a private diagnostic snapshot (app version, device, Android/ABI, recent errors — no text, audio, or voice data) to the clipboard.
+
+### Build, release and repository
+- **Release builds are never silently unsigned.** Gradle fails release tasks when no signing configuration is present (`-PallowUnsignedRelease=true` is required for an explicit local unsigned smoke build). The release workflow now requires the `MURMUR_KEYSTORE_BASE64` / `MURMUR_STORE_PASSWORD` / `MURMUR_KEY_ALIAS` / `MURMUR_KEY_PASSWORD` secrets, verifies the tag against `versionName`, runs `apksigner verify --print-certs` and `jarsigner -verify`, and refuses to publish any unsigned artifact.
+- **Release artifacts:** sideload release APKs are split per ABI (`arm64-v8a`, `armeabi-v7a`, `x86_64`); the AAB stays universal for Play. The workflow also publishes `mapping.txt`, `native-debug-symbols.zip`, `SHA256SUMS.txt`, and derives release notes from this changelog.
+- **CI (`Android checks`)** now runs on pull requests and pushes to `main`/`master`, validates the Gradle wrapper, verifies the prebuilt native checksums, runs unit tests, lint, a debug build and an R8 release smoke build, uploads reports, and adds an **advisory** emulator job for `connectedDebugAndroidTest`.
+- **Supply chain:** Gradle wrapper distribution checksum pinned, Dependabot config for Gradle and GitHub Actions, the duplicated Compose BOM version consolidated.
+- **Native provenance:** upstream TinyASR commit recorded in `third_party/tinyasr.UPSTREAM`, prebuilt archives covered by `third_party/tinyasr/SHA256SUMS`, `rust-toolchain.toml` pins Rust 1.85.0, and `scripts/build_native.ps1` builds with `--locked`.
+- **Hygiene:** `.gitignore` covers expanded (un-gzipped) model assets; `.gitattributes` marks the remaining binary formats; the Silero VAD MIT license text is vendored at `third_party/silero-vad/LICENSE`.
+- **Docs corrected:** version numbers, pack counts (38 packs total: bundled `en-ru-uk` + 37 additional downloadable, 81 language entries across 76 language codes), TinyASR attribution aligned with `THIRD_PARTY_NOTICES.md`, privacy policy notes the UPI-ID clipboard write, and Play submission placeholders replaced with the repository URLs.
+
+### Tests
+- Added JVM tests for the new dictation controller and capture pump (release before ready, release while finishing, cancel during finish, callback failures, ordering/overlap checks), `ModelHandles` ref-counting, `WavWriter`, and extended transcript-event coverage: **61 unit tests**.
+
 ## [1.0.3] - 2026-12-31
 
 ### Highlights
