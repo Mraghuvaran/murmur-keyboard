@@ -230,7 +230,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         dictation.cancel()
         invalidateAssists()
         scope.cancel()
-        assistExecutor.shutdownNow()
+        assistDispatcher.close()
         super.onDestroy()
     }
 
@@ -358,7 +358,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
                 val hints = autoCorrect?.topNextLetters(context.takeLast(120))?.toSet() ?: emptySet()
                 if (gen != assistGeneration) return@launch
                 withContext(Dispatchers.Main.immediate) {
-                    if (gen == assistGeneration) keyboard.setLetterHints(hints)
+                    if (gen == assistGeneration && ::keyboard.isInitialized) keyboard.setLetterHints(hints)
                 }
             }
         } else {
@@ -447,6 +447,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onCursor(left: Boolean) {
+        cancelSuggestion()
         sendKey(if (left) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
         updateAutoCaps(currentInputConnection)
     }

@@ -2,6 +2,7 @@ package app.murmur.voice.keyboard
 
 import android.content.Context
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -51,7 +52,14 @@ internal class KeyHaptics(context: Context) {
         } else {
             VibrationEffect.DEFAULT_AMPLITUDE
         }
-        runCatching { device.vibrate(VibrationEffect.createOneShot(duration, amplitude)) }
+        val effect = VibrationEffect.createOneShot(duration, amplitude)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                device.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+            } else {
+                device.vibrate(effect)
+            }
+        }
     }
 
     @Suppress("DEPRECATION")

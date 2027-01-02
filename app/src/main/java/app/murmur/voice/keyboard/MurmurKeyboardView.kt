@@ -372,11 +372,16 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     }
 
     override fun onDetachedFromWindow() {
-        super.onDetachedFromWindow()
+        handler.removeCallbacksAndMessages(null)
+        backspacing = false
+        voiceKeyHeld = false
+        pressed = null
+        cancelAlternates()
         soundPlayer?.release()
         soundPlayer = null
         haptics?.release()
         haptics = null
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -473,7 +478,8 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         } else {
             pressed?.let { drawKeyPreview(canvas, it, pressedHue) }
         }
-        if ((pressed != null && (pressT < 1f || rainbowActive)) || ripples.isNotEmpty()) postInvalidateOnAnimation()
+        val animActive = (now - pressStart) < maxOf(PRESS_ANIM_MS, PREVIEW_ANIM_MS)
+        if ((pressed != null && (animActive || rainbowActive)) || ripples.isNotEmpty()) postInvalidateOnAnimation()
     }
 
     private fun drawKeyPreview(canvas: Canvas, hit: Hit, hue: Float?) {
@@ -1021,7 +1027,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
             }
             MotionEvent.ACTION_MOVE -> {
                 if (pressed?.key?.requiresLongPress == true && !voiceKeyHeld &&
-                    !pressed!!.bounds.contains(event.x, event.y)
+                    !inHitWithSlop(pressed!!, event.x, event.y)
                 ) {
                     handler.removeCallbacks(voiceHoldRunnable)
                 }
@@ -1060,7 +1066,13 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                     val chosen = altItems.getOrNull(altSelected)?.first
                     cancelAlternates()
                     pressed = null
-                    if (chosen != null) listener?.onText(chosen)
+                    if (chosen != null) {
+                        listener?.onText(chosen)
+                        if (mode == KeyboardMode.SHIFT && !capsLock) {
+                            mode = KeyboardMode.LETTERS
+                            rebuildHits()
+                        }
+                    }
                     invalidate()
                     return true
                 }
@@ -1069,13 +1081,14 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
                 val releaseHue = currentPressHue()
                 pressed = null
                 voiceKeyHeld = false
-                if (settings.rainbowTaps && hit != null && hit.bounds.contains(event.x, event.y)) {
+                val releasedOnHit = hit != null && inHitWithSlop(hit, event.x, event.y)
+                if (settings.rainbowTaps && releasedOnHit) {
                     startRipple(hit.bounds, releaseHue)
                 }
                 if (backspacing) {
                     backspacing = false
                     handler.removeCallbacks(repeat)
-                } else if (hit != null && hit.bounds.contains(event.x, event.y)) {
+                } else if (releasedOnHit) {
                     if (hit.key.action == Key.Action.SPACE) {
                         if (!spaceMoved) listener?.onSpace()
                     } else if (hit.key.requiresLongPress) {
@@ -1111,11 +1124,18 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
     private fun inToolbarButton(button: RectF, x: Float, y: Float): Boolean =
         y <= toolbarHeight && x >= button.left - 2 * density && x <= button.right + 2 * density
 
+    /** Matches [hitAt]'s gap slop so a tap that starts in a gap is not dropped on release. */
+    private fun inHitWithSlop(hit: Hit, x: Float, y: Float): Boolean {
+        val slop = HIT_SLOP_DP * density
+        return x >= hit.bounds.left - slop && x <= hit.bounds.right + slop &&
+            y >= hit.bounds.top - slop && y <= hit.bounds.bottom + slop
+    }
+
     /** Finds the key under a touch, forgiving small misses in the gaps between keys. */
     private fun hitAt(x: Float, y: Float): Hit? {
         hits.firstOrNull { it.bounds.contains(x, y) }?.let { return it }
         if (y < toolbarHeight) return null
-        val slop = 6f * density
+        val slop = HIT_SLOP_DP * density
         var best: Hit? = null
         var bestDistance = Float.MAX_VALUE
         for (hit in hits) {
@@ -1468,6 +1488,7 @@ class MurmurKeyboardView(context: Context, private val settings: KeyboardSetting
         private const val RIPPLE_DURATION_MS = 300L
         private const val PRESS_ANIM_MS = 90f
         private const val PREVIEW_ANIM_MS = 100f
+        private const val HIT_SLOP_DP = 6f
     }
 }
 

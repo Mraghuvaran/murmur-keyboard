@@ -81,6 +81,8 @@
     <string name="bubble_notification_text">Нажмите или удерживайте значок, чтобы диктовать</string>
     <string name="bubble_notification_hide">Скрыть</string>
     <string name="bubble_copied">Скопировано в буфер — вставьте долгим нажатием</string>
+    <string name="bubble_status_inserted">Вставлено ✓</string>
+    <string name="bubble_status_copied">Скопировано ✓</string>
     <string name="overlay_a11y_label">Murmur overlay typing</string>
     <string name="overlay_a11y_description">Позволяет значку Murmur вставлять текст в поле ввода. Murmur вставляет текст только после остановки значка.</string>
     <string name="height_compact">Компактная</string>
@@ -154,6 +156,7 @@
     <string name="kb_cd">Клавиатура Murmur с диктовкой</string>
     <string name="kb_hold_for_dictation">Удерживайте для диктовки</string>
     <string name="kb_transcribing">Распознавание…</string>
+    <string name="kb_preparing">Подготовка…</string>
     <string name="kb_listening">Слушаю…</string>
     <string name="kb_speak_naturally">ГОВОРИТЕ ЕСТЕСТВЕННО</string>
     <string name="kb_listening_upper">СЛУШАЮ</string>

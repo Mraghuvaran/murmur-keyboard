@@ -20,6 +20,7 @@ class AutocorrectEngine(modelBytes: ByteArray, wordsText: String) {
     private val words: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply {
         addAll(wordsText.split(Regex("\\s+")).filter { it.isNotEmpty() })
     }
+    private val cacheLock = Any()
     @Volatile
     private var sortedCache: List<String>? = null
 
@@ -27,14 +28,19 @@ class AutocorrectEngine(modelBytes: ByteArray, wordsText: String) {
     fun addUserWord(word: String) {
         val lower = word.lowercase()
         if (lower.length < 2 || lower[0] !in 'a'..'z' || !lower.all { it in "abcdefghijklmnopqrstuvwxyz'" }) return
-        if (words.add(lower)) sortedCache = null
+        synchronized(cacheLock) {
+            if (words.add(lower)) sortedCache = null
+        }
     }
 
     private fun sortedWords(): List<String> {
         sortedCache?.let { return it }
-        val sorted = words.sorted()
-        sortedCache = sorted
-        return sorted
+        synchronized(cacheLock) {
+            sortedCache?.let { return it }
+            val sorted = words.sorted()
+            sortedCache = sorted
+            return sorted
+        }
     }
 
     /**

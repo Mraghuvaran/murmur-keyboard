@@ -78,7 +78,7 @@ internal class BubbleGesture(
     fun isOutsideSlop(x: Float, y: Float): Boolean = abs(x - downX) > slopPx || abs(y - downY) > slopPx
 
     companion object {
-        const val HOLD_THRESHOLD_MS = 180L
+        const val HOLD_THRESHOLD_MS = 250L
         const val TAP_MAX_MS = 350L
         const val SLOP_PX = 20f
     }

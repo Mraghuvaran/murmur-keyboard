@@ -81,6 +81,8 @@
     <string name="bubble_notification_text">Tap or hold the bubble to dictate anywhere</string>
     <string name="bubble_notification_hide">Hide</string>
     <string name="bubble_copied">Copied to clipboard — paste with a long press</string>
+    <string name="bubble_status_inserted">Inserted ✓</string>
+    <string name="bubble_status_copied">Copied ✓</string>
     <string name="overlay_a11y_label">Murmur overlay typing</string>
     <string name="overlay_a11y_description">Lets the floating Murmur bubble type your dictation into the field you are using. Murmur only inserts text when you stop the bubble.</string>
     <string name="height_compact">Compact</string>
@@ -154,6 +156,7 @@
     <string name="kb_cd">Murmur keyboard with dictation</string>
     <string name="kb_hold_for_dictation">Hold for dictation</string>
     <string name="kb_transcribing">Transcribing…</string>
+    <string name="kb_preparing">Preparing…</string>
     <string name="kb_listening">Listening…</string>
     <string name="kb_speak_naturally">SPEAK NATURALLY</string>
     <string name="kb_listening_upper">LISTENING</string>

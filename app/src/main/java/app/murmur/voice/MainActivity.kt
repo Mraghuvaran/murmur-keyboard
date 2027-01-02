@@ -104,6 +104,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -121,6 +122,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.murmur.voice.keyboard.KeyFeedbackLevels
+import app.murmur.voice.keyboard.KeyHaptics
+import app.murmur.voice.keyboard.KeySoundPlayer
 import app.murmur.voice.keyboard.MurmurInputMethodService
 import app.murmur.voice.ui.KeyboardViewModel
 import app.murmur.voice.ui.components.Dot
@@ -224,12 +228,24 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
     var selected by remember { mutableStateOf(false) }
     var micGranted by remember { mutableStateOf(false) }
     var testText by remember { mutableStateOf("") }
-    var bubbleOn by remember { mutableStateOf(false) }
+    val bubbleOn = vm.settings.bubbleEnabled
     var overlayPermission by remember { mutableStateOf(false) }
     var overlayTyping by remember { mutableStateOf(false) }
+    val previewHaptics = remember(context) { KeyHaptics(context) }
+    val previewSound = remember(context) { KeySoundPlayer(context) }
+    var lastPreviewAt by remember { mutableStateOf(0L) }
+    DisposableEffect(previewHaptics, previewSound) {
+        onDispose {
+            previewHaptics.release()
+            previewSound.release()
+        }
+    }
     val focus = remember { FocusRequester() }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        micGranted = it
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micGranted = granted
+        if (granted && vm.settings.bubbleEnabled && Settings.canDrawOverlays(context)) {
+            ContextCompat.startForegroundService(context, Intent(context, MurmurBubbleService::class.java))
+        }
     }
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
@@ -244,7 +260,7 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
         micGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         overlayPermission = Settings.canDrawOverlays(context)
         overlayTyping = OverlayBridge.isEnabled(context)
-        bubbleOn = vm.settings.bubbleEnabled
+        vm.settings.reload()
     }
 
     DisposableEffect(lifecycleOwner, context) {
@@ -252,7 +268,9 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
             if (event == Lifecycle.Event.ON_RESUME) {
                 refreshStatus()
                 // Keep an enabled bubble alive across updates/reboots when Murmur is opened.
-                if (vm.settings.bubbleEnabled && Settings.canDrawOverlays(context)) {
+                // On Android 14+ (targetSdk 36), a microphone foreground service requires RECORD_AUDIO.
+                val hasMic = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                if (vm.settings.bubbleEnabled && Settings.canDrawOverlays(context) && hasMic) {
                     ContextCompat.startForegroundService(context, Intent(context, MurmurBubbleService::class.java))
                 }
             }
@@ -276,21 +294,23 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
     }
 
     fun startBubble() {
+        vm.settings.updateBubbleEnabled(true)
         if (!Settings.canDrawOverlays(context)) {
-            vm.settings.updateBubbleEnabled(true)
             context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        vm.settings.updateBubbleEnabled(true)
+        // On Android 14+ (targetSdk 36), starting a microphone FGS without RECORD_AUDIO crashes.
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            permission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
         // A foreground service, not an activity: starts the overlay with its microphone FGS type.
         ContextCompat.startForegroundService(context, Intent(context, MurmurBubbleService::class.java))
-        bubbleOn = true
         overlayTyping = OverlayBridge.isEnabled(context)
     }
 
     fun stopBubble() {
         vm.settings.updateBubbleEnabled(false)
-        bubbleOn = false
         context.stopService(Intent(context, MurmurBubbleService::class.java))
     }
 
@@ -425,7 +445,14 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 subtitle = stringResource(R.string.pref_vibration_body),
                 value = vm.settings.vibrationStrength,
                 enabled = vm.settings.haptics,
-            ) { vm.settings.updateVibrationStrength(it) }
+            ) { level ->
+                vm.settings.updateVibrationStrength(level)
+                val now = System.currentTimeMillis()
+                if (now - lastPreviewAt > 120L && level > 0) {
+                    lastPreviewAt = now
+                    previewHaptics.tick(level)
+                }
+            }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference(stringResource(R.string.pref_sounds_title), stringResource(R.string.pref_sounds_body), vm.settings.keySounds) { vm.settings.updateKeySounds(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
@@ -434,7 +461,14 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                 subtitle = stringResource(R.string.pref_sound_volume_body),
                 value = vm.settings.soundVolume,
                 enabled = vm.settings.keySounds,
-            ) { vm.settings.updateSoundVolume(it) }
+            ) { level ->
+                vm.settings.updateSoundVolume(level)
+                val now = System.currentTimeMillis()
+                if (now - lastPreviewAt > 120L && level > 0) {
+                    lastPreviewAt = now
+                    previewSound.play(1f, KeyFeedbackLevels.soundGain(level))
+                }
+            }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
             Preference(stringResource(R.string.pref_rainbow_title), stringResource(R.string.pref_rainbow_body), vm.settings.rainbowTaps) { vm.settings.updateRainbowTaps(it) }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
@@ -469,6 +503,14 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
                 )
             }
+            if (bubbleOn && overlayPermission && !micGranted) {
+                Text(
+                    stringResource(R.string.step_mic_pending),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Mist,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                )
+            }
             if (bubbleOn && overlayPermission) {
                 HorizontalDivider(color = Hairline, modifier = Modifier.padding(horizontal = 18.dp))
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
@@ -495,7 +537,12 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                                     .padding(horizontal = 6.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(label, style = MaterialTheme.typography.labelLarge, color = if (selectedMode) Ink else Paper)
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selectedMode) Ink else Paper,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         }
                     }
