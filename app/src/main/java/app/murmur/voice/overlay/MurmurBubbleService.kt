@@ -56,6 +56,7 @@ import app.murmur.voice.data.KeyboardSettings
 import app.murmur.voice.keyboard.DictationController
 import app.murmur.voice.keyboard.DictationState
 import app.murmur.voice.keyboard.DictationUi
+import app.murmur.voice.keyboard.ImeInputBridge
 import app.murmur.voice.keyboard.KeyHaptics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -594,15 +595,18 @@ class MurmurBubbleService : Service() {
     }
 
     private fun insertIntoField(clean: String) {
-        val inserted = OverlayBridge.insertText(this, clean)
+        // 1. Direct IME InputConnection works with zero Accessibility setup whenever Murmur Keyboard is active.
+        // 2. Otherwise fall back to the optional Accessibility service (works in any app, keyboard open or hidden).
+        val viaIme = ImeInputBridge.commitText(clean)
+        val inserted = viaIme || OverlayBridge.insertText(this, clean)
         if (inserted) {
-            Diagnostics.event("bubble inserted chars=${clean.length}")
+            Diagnostics.event("bubble inserted chars=${clean.length} via=${if (viaIme) "ime" else "a11y"}")
             haptic()
             showDoneFlash(getString(R.string.bubble_status_inserted))
         } else {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), clean))
-            Diagnostics.event("bubble copied chars=${clean.length} to clipboard")
+            Diagnostics.event("bubble copied chars=${clean.length} to clipboard (no target)")
             Toast.makeText(this, getString(R.string.bubble_copied), Toast.LENGTH_LONG).show()
             showDoneFlash(getString(R.string.bubble_status_copied))
         }
@@ -1061,23 +1065,19 @@ object OverlayBridge {
         avoidWindowId: Int,
         onDone: (Boolean) -> Unit,
     ) {
-        if (service == null) {
-            onDone(false)
-            return
-        }
         val handler = Handler(Looper.getMainLooper())
         val deadline = SystemClock.uptimeMillis() + INSERT_WAIT_TIMEOUT_MS
         val attempt = object : Runnable {
             override fun run() {
                 val active = service
-                if (active == null) {
-                    onDone(false)
-                    return
-                }
-                val currentWindow = active.activeWindowId()
-                val windowReady = avoidWindowId < 0 || (currentWindow >= 0 && currentWindow != avoidWindowId)
+                val currentWindow = active?.activeWindowId() ?: -1
+                val windowReady = avoidWindowId < 0 ||
+                    (active == null && SystemClock.uptimeMillis() >= deadline) ||
+                    (currentWindow >= 0 && currentWindow != avoidWindowId)
                 if (windowReady || SystemClock.uptimeMillis() >= deadline) {
-                    onDone(active.insertText(text))
+                    val viaIme = ImeInputBridge.commitText(text)
+                    val inserted = viaIme || (active?.insertText(text) == true)
+                    onDone(inserted)
                 } else {
                     handler.postDelayed(this, INSERT_POLL_MS)
                 }

@@ -522,8 +522,8 @@ private fun SetupScreen(vm: KeyboardViewModel, onLanguages: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
-                            "ask" to stringResource(R.string.bubble_mode_ask),
                             "insert" to stringResource(R.string.bubble_mode_insert),
+                            "ask" to stringResource(R.string.bubble_mode_ask),
                             "clipboard" to stringResource(R.string.bubble_mode_clipboard),
                         ).forEach { (mode, label) ->
                             val selectedMode = vm.settings.bubbleTargetMode == mode

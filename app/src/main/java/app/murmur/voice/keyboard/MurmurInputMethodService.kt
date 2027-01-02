@@ -129,6 +129,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         val container = (application as MurmurApp).container
         settings = container.settingsKeyboard
         models = container.models
+        ImeInputBridge.attach(this)
         scope.launch {
             try {
                 models.initialize()
@@ -227,6 +228,7 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     }
 
     override fun onDestroy() {
+        ImeInputBridge.detach(this)
         dictation.cancel()
         invalidateAssists()
         scope.cancel()
@@ -492,6 +494,17 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
         updateAutoCaps(connection)
     }
 
+    /** Inserts dictated text from the floating bubble directly into the focused editor when active. */
+    internal fun commitExternalDictation(text: String): Boolean {
+        val clean = text.trim()
+        if (clean.isEmpty()) return false
+        val connection = currentInputConnection ?: return false
+        val separator = if (connection.getTextBeforeCursor(1, 0)?.lastOrNull()?.isWhitespace() == false) " " else ""
+        val committed = connection.commitText(separator + clean + " ", 1)
+        if (committed) updateAutoCaps(connection)
+        return committed
+    }
+
     /** Keeps the keyboard's auto-shift indicator in sync with the text before the cursor. */
     private fun updateAutoCaps(connection: InputConnection?) {
         if (!::keyboard.isInitialized) return
@@ -535,4 +548,23 @@ class MurmurInputMethodService : android.inputmethodservice.InputMethodService()
     private companion object {
         const val TYPING_ASSIST_DEBOUNCE_MS = 55L
     }
+}
+
+/**
+ * In-process bridge letting the floating bubble commit finished dictation straight into Murmur's
+ * active [InputConnection] without needing Accessibility permission when Murmur Keyboard is open.
+ */
+object ImeInputBridge {
+    @Volatile
+    private var ime: MurmurInputMethodService? = null
+
+    fun attach(service: MurmurInputMethodService) {
+        ime = service
+    }
+
+    fun detach(service: MurmurInputMethodService) {
+        if (ime === service) ime = null
+    }
+
+    fun commitText(text: String): Boolean = ime?.commitExternalDictation(text) == true
 }

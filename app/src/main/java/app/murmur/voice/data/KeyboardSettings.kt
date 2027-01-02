@@ -21,7 +21,7 @@ class KeyboardSettings(context: Context) {
     var soundVolume by mutableStateOf(prefs.getInt("sound_volume", 40).coerceIn(0, 100)); private set
     var vibrationStrength by mutableStateOf(prefs.getInt("vibration_strength", 60).coerceIn(0, 100)); private set
     var bubbleEnabled by mutableStateOf(prefs.getBoolean("bubble_enabled", false)); private set
-    var bubbleTargetMode by mutableStateOf(prefs.getString("bubble_target_mode", "ask") ?: "ask"); private set
+    var bubbleTargetMode by mutableStateOf(prefs.getString("bubble_target_mode", "insert") ?: "insert"); private set
     var userWords: Set<String> by mutableStateOf(prefs.getStringSet("user_words", emptySet()) ?: emptySet()); private set
     var languageCode by mutableStateOf(prefs.getString("language", "en") ?: "en"); private set
 
@@ -70,7 +70,7 @@ class KeyboardSettings(context: Context) {
         soundVolume = prefs.getInt("sound_volume", 40).coerceIn(0, 100)
         vibrationStrength = prefs.getInt("vibration_strength", 60).coerceIn(0, 100)
         bubbleEnabled = prefs.getBoolean("bubble_enabled", false)
-        bubbleTargetMode = prefs.getString("bubble_target_mode", "ask") ?: "ask"
+        bubbleTargetMode = prefs.getString("bubble_target_mode", "insert") ?: "insert"
         userWords = prefs.getStringSet("user_words", emptySet()) ?: emptySet()
         languageCode = prefs.getString("language", "en") ?: "en"
     }
